@@ -91,7 +91,7 @@ test('a cell is updated by a composite primary key', function () {
         ->assertOk()
         ->assertJsonPath('updated', 1);
 
-    expect(($this->select)("select student || course || grade from grades order by student, course"))
+    expect(($this->select)('select student || course || grade from grades order by student, course'))
         ->toBe(['1artC', '1mathA', '2mathC']);
 });
 
