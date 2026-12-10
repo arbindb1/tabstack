@@ -2,24 +2,40 @@
 
 namespace App\Services;
 
+use App\Exceptions\DatabaseConnectionException;
 use App\Models\DatabaseConnection;
+use App\Support\SqlitePathGuard;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use PDOException;
 use Throwable;
 
 class DynamicConnectionService
 {
+    public function __construct(private readonly SqlitePathGuard $sqlitePaths) {}
+
     /**
      * Open a runtime connection to a saved DatabaseConnection.
      */
     public function connect(DatabaseConnection $connection): Connection
     {
         $name = $this->nameFor($connection);
+        $attributes = $connection->toConnectionConfig();
 
-        config(["database.connections.{$name}" => $this->toLaravelConfig($connection->toConnectionConfig())]);
+        config(["database.connections.{$name}" => $this->toLaravelConfig($attributes)]);
 
-        return DB::connection($name);
+        try {
+            $resolved = DB::connection($name);
+            $resolved->getPdo();
+        } catch (PDOException $e) {
+            DB::purge($name);
+
+            throw new DatabaseConnectionException($this->failureMessage($e, $attributes, $connection->id));
+        }
+
+        return $resolved;
     }
 
     /**
@@ -35,23 +51,66 @@ class DynamicConnectionService
      * whether it succeeds, without persisting anything.
      *
      * @param  array{driver: string, host: ?string, port: ?string, database: string, username: ?string, password: ?string}  $attributes
+     *
+     * @param-out ?string  $error  Sanitized reason when the test fails.
      */
-    public function testConnection(array $attributes): bool
+    public function testConnection(array $attributes, ?string &$error = null): bool
     {
         $name = $this->connectionName('test_'.uniqid());
 
-        config(["database.connections.{$name}" => $this->toLaravelConfig($attributes)]);
+        $error = null;
 
         try {
+            config(["database.connections.{$name}" => $this->toLaravelConfig($attributes)]);
+
             DB::connection($name)->getPdo();
 
             return true;
-        } catch (Throwable) {
+        } catch (DatabaseConnectionException $e) {
+            $error = $e->getMessage();
+
+            return false;
+        } catch (Throwable $e) {
+            $error = $this->failureMessage($e, $attributes);
+
             return false;
         } finally {
             DB::purge($name);
             config(["database.connections.{$name}" => null]);
         }
+    }
+
+    /**
+     * Log a connection failure with credentials redacted and return a
+     * client-safe description of it.
+     *
+     * @param  array{driver: string, host: ?string, port: ?string, database: string, username: ?string, password: ?string}  $attributes
+     */
+    protected function failureMessage(Throwable $e, array $attributes, ?int $connectionId = null): string
+    {
+        $message = $e->getMessage();
+
+        // Only the message is logged: stack traces can carry the password.
+        $secrets = array_filter([
+            $attributes['password'],
+            $attributes['username'],
+            $attributes['host'],
+            $attributes['database'],
+        ]);
+
+        Log::warning('Database connection failed.', [
+            'connection_id' => $connectionId,
+            'driver' => $attributes['driver'],
+            'code' => $e->getCode(),
+            'error' => str_replace($secrets, '[redacted]', $message),
+        ]);
+
+        return match (true) {
+            (bool) preg_match('/access denied|authentication failed|role .* does not exist|\[1045\]|28P01|no password supplied/i', $message) => 'Authentication failed.',
+            (bool) preg_match('/unknown database|database .* does not exist|\[1049\]|3D000/i', $message) => 'Database not found.',
+            (bool) preg_match('/refused|could not connect|timed out|timeout|\[2002\]|getaddrinfo|could not translate host/i', $message) => 'Connection refused or server unreachable.',
+            default => 'Could not connect to the database.',
+        };
     }
 
     protected function connectionName(int|string $suffix): string
@@ -68,7 +127,7 @@ class DynamicConnectionService
         return match ($attributes['driver']) {
             'sqlite' => [
                 'driver' => 'sqlite',
-                'database' => $attributes['database'],
+                'database' => $this->sqlitePaths->resolve($attributes['database']),
             ],
             'mysql' => [
                 'driver' => 'mysql',

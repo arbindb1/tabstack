@@ -48,3 +48,18 @@ function something()
 {
     // ..
 }
+
+/**
+ * Create a throwaway SQLite file, run the given statements, and return its path.
+ */
+function tempSqliteDatabase(string ...$statements): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'tabstack');
+    $pdo = new PDO('sqlite:'.$path);
+
+    foreach ($statements as $statement) {
+        $pdo->exec($statement);
+    }
+
+    return $path;
+}

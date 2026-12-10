@@ -108,9 +108,9 @@ class DatabaseConnectionController extends Controller
             'database' => $request->string('database')->toString(),
             'username' => $request->input('username'),
             'password' => $request->input('password'),
-        ]);
+        ], $error);
 
-        return response()->json(['success' => $success]);
+        return response()->json(['success' => $success, 'message' => $error]);
     }
 
     /**

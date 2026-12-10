@@ -18,7 +18,15 @@ type Table = {
     columns: Column[];
 };
 
-export default function SchemaExplorer({ schemaUrl }: { schemaUrl: string }) {
+export default function SchemaExplorer({
+    schemaUrl,
+    activeTable,
+    onSelectTable,
+}: {
+    schemaUrl: string;
+    activeTable?: string | null;
+    onSelectTable?: (table: string) => void;
+}) {
     const [tables, setTables] = useState<Table[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -77,26 +85,56 @@ export default function SchemaExplorer({ schemaUrl }: { schemaUrl: string }) {
     return (
         <div className="space-y-1">
             {tables.map((table) => (
-                <TableNode key={table.name} table={table} />
+                <TableNode
+                    key={table.name}
+                    table={table}
+                    active={table.name === activeTable}
+                    onSelect={onSelectTable}
+                />
             ))}
         </div>
     );
 }
 
-function TableNode({ table }: { table: Table }) {
+function TableNode({
+    table,
+    active,
+    onSelect,
+}: {
+    table: Table;
+    active: boolean;
+    onSelect?: (table: string) => void;
+}) {
     const [open, setOpen] = useState(false);
 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
-            <CollapsibleTrigger className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-sm font-medium hover:bg-accent">
-                <ChevronRight
-                    className={cn(
-                        'size-4 shrink-0 transition-transform',
-                        open && 'rotate-90',
-                    )}
-                />
-                {table.name}
-            </CollapsibleTrigger>
+            <div
+                className={cn(
+                    'flex items-center rounded-md text-sm font-medium hover:bg-accent',
+                    active && 'bg-accent',
+                )}
+            >
+                <CollapsibleTrigger
+                    aria-label={`Toggle columns of ${table.name}`}
+                    className="shrink-0 p-1"
+                >
+                    <ChevronRight
+                        className={cn(
+                            'size-4 transition-transform',
+                            open && 'rotate-90',
+                        )}
+                    />
+                </CollapsibleTrigger>
+                <button
+                    type="button"
+                    title={table.name}
+                    onClick={() => onSelect?.(table.name)}
+                    className="min-w-0 flex-1 truncate py-1 pr-2 text-left"
+                >
+                    {table.name}
+                </button>
+            </div>
             <CollapsibleContent className="ml-5 space-y-0.5 border-l pl-2">
                 {table.columns.map((column) => (
                     <div

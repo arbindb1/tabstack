@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DatabaseConnectionException;
+use App\Exceptions\DestructiveQueryException;
 use App\Http\Controllers\Concerns\AuthorizesConnectionOwnership;
 use App\Models\DatabaseConnection;
 use App\Services\QueryExecutionService;
@@ -24,14 +26,19 @@ class SqlQueryController extends Controller
 
         $data = $request->validate([
             'sql' => ['required', 'string'],
+            'confirmed' => ['sometimes', 'boolean'],
         ]);
 
         try {
-            return response()->json($service->run($connection, $data['sql']));
-        } catch (InvalidArgumentException $e) {
+            return response()->json($service->run($connection, $data['sql'], $request->boolean('confirmed')));
+        } catch (DestructiveQueryException $e) {
+            return response()->json(['requires_confirmation' => true, 'reason' => $e->getMessage()], 409);
+        } catch (DatabaseConnectionException|InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         } catch (Throwable $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            report($e);
+
+            return response()->json(['error' => 'Query execution failed'], 422);
         }
     }
 }

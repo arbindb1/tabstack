@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DatabaseConnection;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Schema;
 
 class SchemaIntrospectionService
@@ -20,10 +21,9 @@ class SchemaIntrospectionService
 
         $name = $this->connections->nameFor($connection);
 
-        return collect(Schema::connection($name)->getTables())
+        return array_values(collect(Schema::connection($name)->getTables())
             ->map(fn (array $table) => $this->describeTable($name, $table['name']))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -39,20 +39,45 @@ class SchemaIntrospectionService
     }
 
     /**
+     * Whether the table exists in the connection's current schema.
+     */
+    public function tableExists(Connection $connection, string $table): bool
+    {
+        $builder = $connection->getSchemaBuilder();
+
+        $schema = $connection->getDriverName() === 'pgsql'
+            ? $connection->scalar('select current_schema()')
+            : $builder->getCurrentSchemaListing();
+
+        return in_array($table, array_column($builder->getTables($schema), 'name'), true);
+    }
+
+    /**
+     * Primary key columns in key order; empty when the table has none.
+     *
+     * @return list<string>
+     */
+    public function primaryKeyColumns(Connection $connection, string $table): array
+    {
+        $primary = collect($connection->getSchemaBuilder()->getIndexes($table))->firstWhere('primary', true);
+
+        return $primary['columns'] ?? [];
+    }
+
+    /**
      * @return array{name: string, columns: list<array{name: string, type: string, nullable: bool}>}
      */
     protected function describeTable(string $connectionName, string $table): array
     {
         return [
             'name' => $table,
-            'columns' => collect(Schema::connection($connectionName)->getColumns($table))
+            'columns' => array_values(collect(Schema::connection($connectionName)->getColumns($table))
                 ->map(fn (array $column) => [
                     'name' => $column['name'],
                     'type' => $column['type_name'],
                     'nullable' => $column['nullable'],
                 ])
-                ->values()
-                ->all(),
+                ->all()),
         ];
     }
 }

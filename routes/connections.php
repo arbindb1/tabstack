@@ -16,6 +16,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('connections/{connection}/tabs/{tab}', [TabController::class, 'destroy'])->name('connections.tabs.destroy');
 
     Route::get('connections/{connection}/tables/{table}/rows', [TableDataController::class, 'rows'])->name('connections.tables.rows');
+    Route::patch('connections/{connection}/tables/{table}/rows', [TableDataController::class, 'updateCell'])->name('connections.tables.rows.update');
     Route::post('connections/{connection}/query', [SqlQueryController::class, 'run'])->name('connections.query');
 
     Route::resource('connections', DatabaseConnectionController::class);
