@@ -83,6 +83,7 @@
     --color-ts-row-selected: #0c5377;
     --color-ts-focus: #2b8ec2;
     --color-ts-pill-active: #1f6fa8;
+    --color-ts-tab-active: #464646;
 
     /* Driver badges */
     --color-ts-mysql: #d98218;
@@ -91,8 +92,8 @@
 
     /* Text */
     --color-ts-text: #e5e5e5;
-    --color-ts-text-muted: #8f8f8f;
-    --color-ts-text-null: #6f6f6f; /* NULL / EMPTY cells */
+    --color-ts-text-muted: #999999;
+    --color-ts-text-null: #979797; /* NULL / EMPTY cells */
 }
 
 /* Compact thin dark scrollbar */

@@ -130,22 +130,23 @@ export default function ConnectionsIndex({
                         </DropdownMenu>
 
                         <label className="relative flex-1">
-                            <span className="sr-only">
-                                Search for connection
-                            </span>
+                            <span className="sr-only">Search connections</span>
                             <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-ts-text-muted" />
                             <input
                                 type="search"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search for connection..."
+                                placeholder="Search connections…"
                                 className="h-8 w-full rounded border border-ts-control bg-ts-app pr-2 pl-8 text-sm outline-none placeholder:text-ts-text-muted focus:border-ts-focus focus:ring-1 focus:ring-ts-focus"
                             />
                         </label>
                     </div>
 
                     {matches.length === 0 ? (
-                        <p className="p-6 text-center text-sm text-ts-text-muted">
+                        <p
+                            role="status"
+                            className="p-6 text-center text-sm text-ts-text-muted"
+                        >
                             {connections.length === 0
                                 ? 'No connections yet. Select + to add one.'
                                 : 'No connections match your search.'}
@@ -168,12 +169,21 @@ export default function ConnectionsIndex({
                                             onClick={(e) =>
                                                 handleRowClick(e, connection.id)
                                             }
-                                            className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ts-focus focus-visible:ring-inset"
+                                            aria-current={selected || undefined}
+                                            className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset ${selected ? 'focus-visible:ring-white' : 'focus-visible:ring-ts-focus'}`}
                                         >
                                             <DriverBadge
                                                 driver={connection.driver}
                                             />
                                             <span className="min-w-0">
+                                                <span className="sr-only">
+                                                    {
+                                                        driverInfo(
+                                                            connection.driver,
+                                                        ).label
+                                                    }{' '}
+                                                    connection:{' '}
+                                                </span>
                                                 <span className="block truncate text-sm font-medium">
                                                     {connection.name}
                                                 </span>
@@ -191,6 +201,7 @@ export default function ConnectionsIndex({
 
                                         <Link
                                             href={edit(connection.id)}
+                                            aria-label={`Edit ${connection.name}`}
                                             className={actionClass}
                                         >
                                             Edit
@@ -205,6 +216,7 @@ export default function ConnectionsIndex({
                                                 <button
                                                     type="submit"
                                                     disabled={processing}
+                                                    aria-label={`Delete ${connection.name}`}
                                                     className={`${actionClass} text-red-400`}
                                                 >
                                                     Delete

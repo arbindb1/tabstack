@@ -97,7 +97,12 @@ export default function TableDataView({
         api<Page>(url, { signal: controller.signal })
             .then((response) => {
                 if (!response.ok) {
-                    fail(errorMessage(response, 'Could not load rows.'));
+                    fail(
+                        errorMessage(
+                            response,
+                            'Could not load rows. Refresh to try again.',
+                        ),
+                    );
 
                     return;
                 }
@@ -116,7 +121,7 @@ export default function TableDataView({
             })
             .catch(() => {
                 if (!controller.signal.aborted) {
-                    fail('Could not load rows.');
+                    fail('Could not load rows. Refresh to try again.');
                 }
             });
 
@@ -191,8 +196,11 @@ export default function TableDataView({
         if (!response?.ok) {
             setSaveError(
                 response
-                    ? errorMessage(response, 'Could not save the cell.')
-                    : 'Could not reach the server.',
+                    ? errorMessage(
+                          response,
+                          'Could not save the cell. Try again.',
+                      )
+                    : 'Could not reach the server. Check your connection and try again.',
             );
 
             return;
@@ -250,7 +258,7 @@ export default function TableDataView({
                         type="button"
                         aria-label="Dismiss error"
                         onClick={() => setSaveError(null)}
-                        className="rounded p-0.5 hover:bg-red-600/20"
+                        className="rounded p-0.5 outline-none hover:bg-red-600/20 focus-visible:ring-1 focus-visible:ring-ts-focus"
                     >
                         <X className="size-4" />
                     </button>
@@ -274,6 +282,7 @@ export default function TableDataView({
                 ) : (
                     <>
                         <DataGrid
+                            label={`Rows of ${table}`}
                             columns={data.columns.map((column) => column.name)}
                             rows={data.rows}
                             numericColumns={
@@ -292,7 +301,7 @@ export default function TableDataView({
                         />
                         {data.rows.length === 0 && (
                             <p className="p-4 text-xs text-ts-text-muted">
-                                This table is empty.
+                                This table has no rows.
                             </p>
                         )}
                     </>

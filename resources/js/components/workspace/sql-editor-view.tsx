@@ -85,7 +85,9 @@ export default function SqlEditorView({
         setRunning(false);
 
         if (!response) {
-            setError('Could not reach the server.');
+            setError(
+                'Could not reach the server. Check your connection and try again.',
+            );
         } else if (response.ok) {
             setResult(response.data);
         } else if (response.status === 409) {
@@ -95,7 +97,7 @@ export default function SqlEditorView({
                     response.data.reason ?? 'This statement is destructive.',
             });
         } else {
-            setError(errorMessage(response, 'Query execution failed.'));
+            setError(errorMessage(response, 'Could not run the query.'));
         }
     }
 
@@ -148,7 +150,7 @@ export default function SqlEditorView({
                     spellCheck={false}
                     // Wrapped lines would drift away from their numbers.
                     wrap="off"
-                    className="ts-scroll min-w-0 flex-1 resize-none bg-transparent p-2 text-ts-text outline-none placeholder:text-ts-text-null"
+                    className="ts-scroll min-w-0 flex-1 resize-none bg-transparent p-2 text-ts-text outline-none placeholder:text-ts-text-null focus-visible:ring-1 focus-visible:ring-ts-focus focus-visible:ring-inset"
                 />
             </div>
 
@@ -172,7 +174,7 @@ export default function SqlEditorView({
                         size="sm"
                         disabled={running || sql.trim() === ''}
                         onClick={() => void execute(sql)}
-                        className="h-6 gap-1 rounded bg-ts-pill-active px-2.5 text-xs text-white hover:bg-ts-focus has-[>svg]:px-2"
+                        className="h-6 gap-1 rounded bg-ts-pill-active px-2.5 text-xs text-white hover:bg-ts-row-selected focus-visible:ring-ts-focus has-[>svg]:px-2"
                     >
                         {running ? (
                             <Spinner className="size-3" />
@@ -195,6 +197,7 @@ export default function SqlEditorView({
                 ) : result && result.columns.length > 0 ? (
                     <>
                         <DataGrid
+                            label="Query results"
                             columns={result.columns}
                             rows={rows}
                             selectedRowIndex={
@@ -214,7 +217,7 @@ export default function SqlEditorView({
                         {running
                             ? 'Running query…'
                             : result
-                              ? 'Statement executed. No result rows.'
+                              ? 'Statement ran. No rows returned.'
                               : 'Run a query to see results.'}
                     </p>
                 )}
@@ -240,6 +243,7 @@ export default function SqlEditorView({
                         <Button
                             variant="outline"
                             size="sm"
+                            className="focus-visible:ring-ts-focus"
                             onClick={() => setConfirm(null)}
                         >
                             Cancel
@@ -247,11 +251,12 @@ export default function SqlEditorView({
                         <Button
                             variant="destructive"
                             size="sm"
+                            className="focus-visible:ring-white"
                             onClick={() =>
                                 confirm && void execute(confirm.sql, true)
                             }
                         >
-                            Run anyway
+                            Run statement
                         </Button>
                     </DialogFooter>
                 </DialogContent>

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import QuickOpen from '@/components/workspace/quick-open';
 import RowInspector from '@/components/workspace/row-inspector';
+import type { InspectorField } from '@/components/workspace/row-inspector';
 import SqlEditorView from '@/components/workspace/sql-editor-view';
 import TabBar from '@/components/workspace/tab-bar';
 import TableDataView from '@/components/workspace/table-data-view';
@@ -73,6 +74,10 @@ function Workspace({ connection }: { connection: Connection }) {
     const [reloadKey, setReloadKey] = useState(0);
     const [tableNames, setTableNames] = useState<string[]>([]);
     const [quickOpen, setQuickOpen] = useState(false);
+    // The selected row of each table tab, for the inspector.
+    const [inspected, setInspected] = useState<
+        Record<number, InspectorField[] | null>
+    >({});
 
     // A view mounts on first visit and then stays, keeping its results.
     const [visited, setVisited] = useState<number[]>([]);
@@ -293,6 +298,8 @@ function Workspace({ connection }: { connection: Connection }) {
                                     <div
                                         key={tab.id}
                                         role="tabpanel"
+                                        id={`workspace-panel-${tab.id}`}
+                                        aria-labelledby={`workspace-tab-${tab.id}`}
                                         className={cn(
                                             'h-full',
                                             tab.id !== activeId && 'hidden',
@@ -302,6 +309,12 @@ function Workspace({ connection }: { connection: Connection }) {
                                             <TableDataView
                                                 connectionId={connection.id}
                                                 table={tab.table_name ?? ''}
+                                                onRowSelect={(fields) =>
+                                                    setInspected((current) => ({
+                                                        ...current,
+                                                        [tab.id]: fields,
+                                                    }))
+                                                }
                                             />
                                         ) : (
                                             <SqlEditorView
@@ -343,7 +356,11 @@ function Workspace({ connection }: { connection: Connection }) {
                     </div>
                 </div>
 
-                {rightOpen && <RowInspector />}
+                {rightOpen && (
+                    <RowInspector
+                        fields={activeId === null ? null : inspected[activeId]}
+                    />
+                )}
             </div>
 
             <QuickOpen

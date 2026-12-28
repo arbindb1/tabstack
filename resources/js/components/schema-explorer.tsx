@@ -73,7 +73,9 @@ export default function SchemaExplorer({
             })
             .catch(() => {
                 if (!cancelled) {
-                    setError('Could not load schema.');
+                    setError(
+                        'Could not load tables. Reload the schema to try again.',
+                    );
                     reportTables([]);
                 }
             });
@@ -104,11 +106,11 @@ export default function SchemaExplorer({
     const status = error
         ? error
         : tables === null
-          ? 'Loading schema…'
+          ? 'Loading tables…'
           : tables.length === 0
             ? 'No tables found.'
             : matches?.length === 0
-              ? 'No matching tables.'
+              ? 'No tables match your search.'
               : null;
 
     return (
@@ -118,8 +120,8 @@ export default function SchemaExplorer({
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search for item..."
-                    aria-label="Search for item"
+                    placeholder="Search tables…"
+                    aria-label="Search tables"
                     className="h-6 w-full rounded border border-ts-control bg-ts-app px-2 text-xs text-ts-text outline-none placeholder:text-ts-text-null focus:border-ts-focus"
                 />
             </div>
@@ -130,6 +132,7 @@ export default function SchemaExplorer({
             <div className="ts-scroll min-h-0 flex-1 overflow-auto px-1 pb-2">
                 {status ? (
                     <p
+                        role="status"
                         className={cn(
                             'px-2 py-1 text-xs',
                             error ? 'text-red-400' : 'text-ts-text-muted',
@@ -164,6 +167,9 @@ export default function SchemaExplorer({
                     />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
+                    // The hidden trigger has no text to name the menu.
+                    aria-labelledby={undefined}
+                    aria-label={`Actions for ${menu?.table}`}
                     align="start"
                     sideOffset={0}
                     onCloseAutoFocus={(event) => {
@@ -215,7 +221,12 @@ function TableNode({
             >
                 <CollapsibleTrigger
                     aria-label={`Toggle columns of ${table.name}`}
-                    className="shrink-0 rounded p-0.5 outline-none focus-visible:ring-1 focus-visible:ring-ts-focus"
+                    className={cn(
+                        'shrink-0 rounded p-0.5 outline-none focus-visible:ring-1',
+                        active
+                            ? 'focus-visible:ring-white'
+                            : 'focus-visible:ring-ts-focus',
+                    )}
                 >
                     <ChevronRight
                         className={cn(
@@ -230,7 +241,12 @@ function TableNode({
                     title={table.name}
                     aria-current={active || undefined}
                     onClick={() => onSelect?.(table.name)}
-                    className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pr-2 pl-0.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ts-focus"
+                    className={cn(
+                        'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pr-2 pl-0.5 text-left outline-none focus-visible:ring-1',
+                        active
+                            ? 'focus-visible:ring-white'
+                            : 'focus-visible:ring-ts-focus',
+                    )}
                 >
                     <Table2 className="size-3 shrink-0 opacity-60" />
                     <span className="truncate">{table.name}</span>

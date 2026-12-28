@@ -15,7 +15,7 @@ export function Cell({ value }: { value: unknown }) {
 
     if (text === null || text === '') {
         return (
-            <span className="text-ts-text-null select-none group-aria-selected:text-white/60">
+            <span className="text-ts-text-null select-none group-aria-selected:text-white/70">
                 {text === null ? 'NULL' : 'EMPTY'}
             </span>
         );
@@ -32,6 +32,7 @@ export function Cell({ value }: { value: unknown }) {
 }
 
 export default function DataGrid({
+    label,
     columns,
     rows,
     numericColumns,
@@ -40,6 +41,8 @@ export default function DataGrid({
     renderCell,
     onCellDoubleClick,
 }: {
+    /** Accessible name of the table. */
+    label: string;
     columns: string[];
     rows: Row[];
     /** Right-aligned even when the driver returns their values as strings. */
@@ -85,6 +88,7 @@ export default function DataGrid({
     return (
         <table
             role={onRowSelect ? 'grid' : undefined}
+            aria-label={label}
             className="w-max min-w-full border-separate border-spacing-0 text-left font-mono text-xs leading-4 tabular-nums"
         >
             <thead>
@@ -124,7 +128,7 @@ export default function DataGrid({
                             className={cn(
                                 'group outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ts-focus',
                                 selected
-                                    ? 'bg-ts-row-selected text-white'
+                                    ? 'bg-ts-row-selected text-white focus-visible:outline-white'
                                     : 'even:bg-white/[0.025] hover:bg-white/[0.06]',
                             )}
                         >

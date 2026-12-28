@@ -1,5 +1,6 @@
 import { Plus, SquareTerminal, Table2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import type { KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import type { Tab } from './use-tabs';
 
@@ -27,13 +28,39 @@ export default function TabBar({
         });
     }, [activeId]);
 
+    const hasActive = tabs.some((tab) => tab.id === activeId);
+
+    // Arrow keys, Home and End move between tabs and select them.
+    function onTabKeyDown(event: KeyboardEvent, index: number) {
+        const next = {
+            ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+            ArrowRight: (index + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+        }[event.key];
+
+        if (
+            next === undefined ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        onSelect(tabs[next].id);
+        document.getElementById(`workspace-tab-${tabs[next].id}`)?.focus();
+    }
+
     return (
         <div className="flex h-8 shrink-0 items-stretch border-b border-ts-hairline bg-ts-toolbar">
             <div
                 role="tablist"
+                aria-label="Open tabs"
                 className="flex min-w-0 [scrollbar-width:none] overflow-x-auto"
             >
-                {tabs.map((tab) => {
+                {tabs.map((tab, index) => {
                     const active = tab.id === activeId;
                     const Icon = tab.type === 'table' ? Table2 : SquareTerminal;
 
@@ -51,10 +78,30 @@ export default function TabBar({
                             <button
                                 type="button"
                                 role="tab"
+                                id={`workspace-tab-${tab.id}`}
+                                // Only visited tabs have a panel to point to.
+                                aria-controls={
+                                    active
+                                        ? `workspace-panel-${tab.id}`
+                                        : undefined
+                                }
+                                tabIndex={
+                                    active || (!hasActive && index === 0)
+                                        ? 0
+                                        : -1
+                                }
+                                onKeyDown={(event) =>
+                                    onTabKeyDown(event, index)
+                                }
                                 aria-selected={active}
                                 title={tab.label}
                                 onClick={() => onSelect(tab.id)}
-                                className="flex h-full items-center gap-1.5 pr-1 pl-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ts-focus focus-visible:ring-inset"
+                                className={cn(
+                                    'flex h-full items-center gap-1.5 pr-1 pl-2.5 outline-none focus-visible:ring-1 focus-visible:ring-inset',
+                                    active
+                                        ? 'focus-visible:ring-white'
+                                        : 'focus-visible:ring-ts-focus',
+                                )}
                             >
                                 <Icon className="size-3 shrink-0 opacity-60" />
                                 <span className="max-w-48 truncate">
