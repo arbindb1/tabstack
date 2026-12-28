@@ -1,7 +1,16 @@
 <?php
 
-it('returns a successful response', function () {
-    $response = $this->get('/');
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-    $response->assertStatus(200);
+uses(RefreshDatabase::class);
+
+test('guests visiting home are redirected to login', function () {
+    $this->get('/')->assertRedirect(route('login'));
+});
+
+test('verified users visiting home are redirected to connections', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/')
+        ->assertRedirect(route('connections.index'));
 });
