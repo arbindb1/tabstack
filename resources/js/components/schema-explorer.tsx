@@ -1,10 +1,18 @@
-import { ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronRight, Table2 } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
+import { toast } from 'sonner';
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 type Column = {
@@ -18,17 +26,30 @@ type Table = {
     columns: Column[];
 };
 
+type ContextMenu = { table: string; x: number; y: number };
+
 export default function SchemaExplorer({
     schemaUrl,
+    reloadKey = 0,
     activeTable,
     onSelectTable,
+    onTablesLoaded,
 }: {
     schemaUrl: string;
+    reloadKey?: number;
     activeTable?: string | null;
     onSelectTable?: (table: string) => void;
+    onTablesLoaded?: (names: string[]) => void;
 }) {
     const [tables, setTables] = useState<Table[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [search, setSearch] = useState('');
+    const [menu, setMenu] = useState<ContextMenu | null>(null);
+    const menuOrigin = useRef<HTMLElement | null>(null);
+
+    const reportTables = useEffectEvent((names: string[]) =>
+        onTablesLoaded?.(names),
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -47,51 +68,123 @@ export default function SchemaExplorer({
             .then((body: { tables: Table[] }) => {
                 if (!cancelled) {
                     setTables(body.tables);
+                    reportTables(body.tables.map((table) => table.name));
                 }
             })
             .catch(() => {
                 if (!cancelled) {
                     setError('Could not load schema.');
+                    reportTables([]);
                 }
             });
 
         return () => {
             cancelled = true;
         };
-    }, [schemaUrl]);
+    }, [schemaUrl, reloadKey]);
 
-    if (error) {
-        return (
-            <p className="p-2 text-sm text-red-600 dark:text-red-400">
-                {error}
-            </p>
-        );
+    function openMenu(event: MouseEvent<HTMLElement>, table: string) {
+        event.preventDefault();
+        menuOrigin.current = event.currentTarget.querySelector('[data-name]');
+        setMenu({ table, x: event.clientX, y: event.clientY });
     }
 
-    if (tables === null) {
-        return (
-            <p className="p-2 text-sm text-muted-foreground">Loading schema…</p>
-        );
+    function copyName(name: string) {
+        // The clipboard API is missing on insecure (plain http) origins.
+        Promise.resolve()
+            .then(() => navigator.clipboard.writeText(name))
+            .then(() => toast.success(`Copied ${name}`))
+            .catch(() => toast.error('Could not copy the name.'));
     }
 
-    if (tables.length === 0) {
-        return (
-            <p className="p-2 text-sm text-muted-foreground">
-                No tables found.
-            </p>
-        );
-    }
+    const needle = search.trim().toLowerCase();
+    const matches = tables?.filter((table) =>
+        table.name.toLowerCase().includes(needle),
+    );
+    const status = error
+        ? error
+        : tables === null
+          ? 'Loading schema…'
+          : tables.length === 0
+            ? 'No tables found.'
+            : matches?.length === 0
+              ? 'No matching tables.'
+              : null;
 
     return (
-        <div className="space-y-1">
-            {tables.map((table) => (
-                <TableNode
-                    key={table.name}
-                    table={table}
-                    active={table.name === activeTable}
-                    onSelect={onSelectTable}
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div className="shrink-0 p-2">
+                <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search for item..."
+                    aria-label="Search for item"
+                    className="h-6 w-full rounded border border-ts-control bg-ts-app px-2 text-xs text-ts-text outline-none placeholder:text-ts-text-null focus:border-ts-focus"
                 />
-            ))}
+            </div>
+            <h2 className="shrink-0 px-3 pb-1 text-xs font-semibold text-ts-text-muted">
+                Tables
+            </h2>
+
+            <div className="ts-scroll min-h-0 flex-1 overflow-auto px-1 pb-2">
+                {status ? (
+                    <p
+                        className={cn(
+                            'px-2 py-1 text-xs',
+                            error ? 'text-red-400' : 'text-ts-text-muted',
+                        )}
+                    >
+                        {status}
+                    </p>
+                ) : (
+                    matches?.map((table) => (
+                        <TableNode
+                            key={table.name}
+                            table={table}
+                            active={table.name === activeTable}
+                            onSelect={onSelectTable}
+                            onContextMenu={openMenu}
+                        />
+                    ))
+                )}
+            </div>
+
+            {/* One menu for all rows, anchored where the pointer was. */}
+            <DropdownMenu
+                open={menu !== null}
+                onOpenChange={(open) => !open && setMenu(null)}
+                modal={false}
+            >
+                <DropdownMenuTrigger asChild>
+                    <span
+                        aria-hidden
+                        className="pointer-events-none fixed"
+                        style={{ left: menu?.x, top: menu?.y }}
+                    />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                    align="start"
+                    sideOffset={0}
+                    onCloseAutoFocus={(event) => {
+                        event.preventDefault();
+                        menuOrigin.current?.focus();
+                    }}
+                    className="dark w-44 border-ts-hairline bg-ts-toolbar text-ts-text"
+                >
+                    <DropdownMenuItem
+                        disabled={!onSelectTable}
+                        onSelect={() => menu && onSelectTable?.(menu.table)}
+                    >
+                        Open in new tab
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        onSelect={() => menu && copyName(menu.table)}
+                    >
+                        Copy name
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
     );
 }
@@ -100,49 +193,62 @@ function TableNode({
     table,
     active,
     onSelect,
+    onContextMenu,
 }: {
     table: Table;
     active: boolean;
     onSelect?: (table: string) => void;
+    onContextMenu: (event: MouseEvent<HTMLElement>, table: string) => void;
 }) {
     const [open, setOpen] = useState(false);
 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
             <div
+                onContextMenu={(event) => onContextMenu(event, table.name)}
                 className={cn(
-                    'flex items-center rounded-md text-sm font-medium hover:bg-accent',
-                    active && 'bg-accent',
+                    'flex h-6 items-center rounded font-mono text-xs',
+                    active
+                        ? 'bg-ts-row-selected text-white'
+                        : 'hover:bg-ts-grid-header',
                 )}
             >
                 <CollapsibleTrigger
                     aria-label={`Toggle columns of ${table.name}`}
-                    className="shrink-0 p-1"
+                    className="shrink-0 rounded p-0.5 outline-none focus-visible:ring-1 focus-visible:ring-ts-focus"
                 >
                     <ChevronRight
                         className={cn(
-                            'size-4 transition-transform',
+                            'size-3 transition-transform motion-reduce:transition-none',
                             open && 'rotate-90',
                         )}
                     />
                 </CollapsibleTrigger>
                 <button
+                    data-name
                     type="button"
                     title={table.name}
+                    aria-current={active || undefined}
                     onClick={() => onSelect?.(table.name)}
-                    className="min-w-0 flex-1 truncate py-1 pr-2 text-left"
+                    className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pr-2 pl-0.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ts-focus"
                 >
-                    {table.name}
+                    <Table2 className="size-3 shrink-0 opacity-60" />
+                    <span className="truncate">{table.name}</span>
                 </button>
             </div>
-            <CollapsibleContent className="ml-5 space-y-0.5 border-l pl-2">
+            <CollapsibleContent className="ml-2.5 border-l border-ts-hairline pl-2">
                 {table.columns.map((column) => (
                     <div
                         key={column.name}
-                        className="flex items-center justify-between gap-2 px-2 py-0.5 text-sm text-muted-foreground"
+                        className="flex items-center justify-between gap-2 px-1.5 py-0.5 font-mono text-xs"
                     >
-                        <span>{column.name}</span>
-                        <span className="text-xs">
+                        <span className="min-w-0 truncate" title={column.name}>
+                            {column.name}
+                        </span>
+                        <span
+                            className="max-w-1/2 shrink-0 truncate text-[10px] text-ts-text-muted"
+                            title={column.type}
+                        >
                             {column.type}
                             {column.nullable ? '?' : ''}
                         </span>
