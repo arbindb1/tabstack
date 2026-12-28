@@ -1,7 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import ConnectionForm, { ConnectionDialog } from '@/components/connection-form';
 import type { ConnectionFormValues } from '@/components/connection-form';
-import { index, store } from '@/routes/connections';
+import { store } from '@/routes/connections';
 
 const DRIVERS: ConnectionFormValues['driver'][] = ['mysql', 'pgsql', 'sqlite'];
 
@@ -25,10 +25,3 @@ export default function CreateConnection() {
         </>
     );
 }
-
-CreateConnection.layout = {
-    breadcrumbs: [
-        { title: 'Connections', href: index() },
-        { title: 'New', href: '' },
-    ],
-};

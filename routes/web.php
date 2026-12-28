@@ -8,7 +8,7 @@ Route::get('/', fn () => Auth::check()
     : to_route('login'))->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', fn () => to_route('connections.index'))->name('dashboard');
 });
 
 require __DIR__.'/settings.php';

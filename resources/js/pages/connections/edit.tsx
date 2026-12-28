@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import ConnectionForm, { ConnectionDialog } from '@/components/connection-form';
-import { index, update } from '@/routes/connections';
+import { update } from '@/routes/connections';
 
 type Connection = {
     id: number;
@@ -39,10 +39,3 @@ export default function EditConnection({
         </>
     );
 }
-
-EditConnection.layout = {
-    breadcrumbs: [
-        { title: 'Connections', href: index() },
-        { title: 'Edit', href: '' },
-    ],
-};

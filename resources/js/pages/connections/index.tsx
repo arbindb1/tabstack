@@ -1,5 +1,5 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { Plus, Search } from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { LogOut, Menu, Plus, Search, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { MouseEvent } from 'react';
 import DatabaseConnectionController from '@/actions/App/Http/Controllers/DatabaseConnectionController';
@@ -9,7 +9,9 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { create, edit, index, show } from '@/routes/connections';
+import { logout } from '@/routes';
+import { create, edit, show } from '@/routes/connections';
+import { edit as editProfile } from '@/routes/profile';
 
 type Connection = {
     id: number;
@@ -86,14 +88,19 @@ export default function ConnectionsIndex({
         <>
             <Head title="Connections" />
 
-            <div className="flex min-h-0 flex-1 bg-ts-app text-ts-text [color-scheme:dark]">
-                <aside className="hidden w-40 shrink-0 flex-col items-center justify-center gap-3 border-r border-ts-hairline bg-ts-sidebar sm:flex">
+            <div className="flex min-h-96 flex-1 [contain:size]">
+                <aside className="hidden w-44 shrink-0 flex-col items-center justify-center gap-3 border-r border-ts-hairline bg-ts-sidebar px-3 text-center sm:flex">
                     <div aria-hidden="true" className="flex flex-col gap-1">
                         <span className="h-2 w-6 rounded-t bg-ts-focus" />
                         <span className="h-2 w-10 rounded-sm bg-ts-pill-active" />
                         <span className="h-2 w-10 rounded-sm bg-ts-row-selected" />
                     </div>
-                    <p className="text-base font-semibold">TabStack</p>
+                    <div>
+                        <h1 className="text-base font-semibold">TabStack</h1>
+                        <p className="text-xs text-ts-text-muted">
+                            Your databases, in the browser
+                        </p>
+                    </div>
                 </aside>
 
                 <section className="flex min-w-0 flex-1 flex-col bg-ts-workspace">
@@ -136,10 +143,44 @@ export default function ConnectionsIndex({
                                 type="search"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search connections…"
+                                placeholder="Search for connection…"
                                 className="h-8 w-full rounded border border-ts-control bg-ts-app pr-2 pl-8 text-sm outline-none placeholder:text-ts-text-muted focus:border-ts-focus focus:ring-1 focus:ring-ts-focus"
                             />
                         </label>
+
+                        <DropdownMenu>
+                            <DropdownMenuTrigger className="flex h-8 shrink-0 items-center gap-1.5 rounded px-2 text-sm text-ts-text-muted outline-none hover:bg-ts-grid-header hover:text-ts-text focus-visible:ring-2 focus-visible:ring-ts-focus">
+                                <Menu className="size-4" />
+                                Menu
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                className="min-w-40 border-ts-control bg-ts-card text-ts-text"
+                            >
+                                <DropdownMenuItem
+                                    asChild
+                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-white"
+                                >
+                                    <Link href={editProfile()}>
+                                        <Settings />
+                                        Settings
+                                    </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    asChild
+                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-white"
+                                >
+                                    <Link
+                                        href={logout()}
+                                        as="button"
+                                        onClick={() => router.flushAll()}
+                                    >
+                                        <LogOut />
+                                        Log out
+                                    </Link>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
 
                     {matches.length === 0 ? (
@@ -233,12 +274,3 @@ export default function ConnectionsIndex({
         </>
     );
 }
-
-ConnectionsIndex.layout = {
-    breadcrumbs: [
-        {
-            title: 'Connections',
-            href: index(),
-        },
-    ],
-};

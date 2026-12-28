@@ -374,10 +374,3 @@ function Workspace({ connection }: { connection: Connection }) {
         </div>
     );
 }
-
-ShowConnection.layout = {
-    breadcrumbs: [
-        { title: 'Connections', href: index() },
-        { title: 'Workspace', href: '' },
-    ],
-};
