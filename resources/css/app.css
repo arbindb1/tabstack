@@ -61,6 +61,72 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/*
+ * TabStack matte dark (TablePlus) tokens. Namespaced `ts-` so the starter-kit
+ * theme above and below is untouched. Use as bg-ts-*, text-ts-*, border-ts-*.
+ */
+@theme static {
+    /* Surfaces */
+    --color-ts-app: #1e1e1e;
+    --color-ts-workspace: #222222;
+    --color-ts-sidebar: #252525;
+    --color-ts-toolbar: #262626;
+    --color-ts-card: #262626;
+    --color-ts-grid-header: #2a2a2a;
+
+    /* Borders */
+    --color-ts-hairline: #363636;
+    --color-ts-gridline: #333333;
+    --color-ts-control: #454545;
+
+    /* Accents */
+    --color-ts-row-selected: #0c5377;
+    --color-ts-focus: #2b8ec2;
+    --color-ts-pill-active: #1f6fa8;
+
+    /* Driver badges */
+    --color-ts-mysql: #d98218;
+    --color-ts-pgsql: #2f89d6;
+    --color-ts-sqlite: #6c63b8;
+
+    /* Text */
+    --color-ts-text: #e5e5e5;
+    --color-ts-text-muted: #8f8f8f;
+    --color-ts-text-null: #6f6f6f; /* NULL / EMPTY cells */
+}
+
+/* Compact thin dark scrollbar */
+@utility ts-scroll {
+    color-scheme: dark;
+
+    &::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background-color: var(--color-ts-control);
+        border: 2px solid transparent;
+        border-radius: 9999px;
+        background-clip: padding-box;
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+        background-color: var(--color-ts-text-null);
+    }
+
+    /* Firefox only: in Chromium these would override the rules above. */
+    @supports not selector(::-webkit-scrollbar) {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-ts-control) transparent;
+    }
+}
+
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
