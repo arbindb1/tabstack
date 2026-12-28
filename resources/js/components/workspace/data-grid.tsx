@@ -1,19 +1,25 @@
-import type { ReactNode } from 'react';
-import { Badge } from '@/components/ui/badge';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 const MAX_TITLE_LENGTH = 1000;
 
+type Row = Record<string, unknown>;
+
 export function Cell({ value }: { value: unknown }) {
-    if (value === null || value === undefined) {
+    const text =
+        value === null || value === undefined
+            ? null
+            : typeof value === 'string'
+              ? value
+              : (JSON.stringify(value) ?? '');
+
+    if (text === null || text === '') {
         return (
-            <Badge variant="secondary" className="text-muted-foreground">
-                NULL
-            </Badge>
+            <span className="text-ts-text-null select-none group-aria-selected:text-white/60">
+                {text === null ? 'NULL' : 'EMPTY'}
+            </span>
         );
     }
-
-    const text =
-        typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
 
     return (
         <div
@@ -28,24 +34,66 @@ export function Cell({ value }: { value: unknown }) {
 export default function DataGrid({
     columns,
     rows,
+    numericColumns,
+    selectedRowIndex = null,
+    onRowSelect,
     renderCell,
     onCellDoubleClick,
 }: {
     columns: string[];
-    rows: Record<string, unknown>[];
+    rows: Row[];
+    /** Right-aligned even when the driver returns their values as strings. */
+    numericColumns?: Set<string>;
+    selectedRowIndex?: number | null;
+    onRowSelect?: (row: Row, rowIndex: number) => void;
     /** Replaces a cell's content; return undefined to keep the default. */
-    renderCell?: (row: Record<string, unknown>, column: string) => ReactNode;
-    onCellDoubleClick?: (row: Record<string, unknown>, column: string) => void;
+    renderCell?: (row: Row, column: string) => ReactNode;
+    onCellDoubleClick?: (row: Row, column: string) => void;
 }) {
+    // One row is tabbable; the arrow keys move from there.
+    const tabbableIndex = selectedRowIndex ?? 0;
+
+    function onRowKeyDown(
+        event: KeyboardEvent<HTMLTableRowElement>,
+        rowIndex: number,
+    ) {
+        // Keys typed in a cell editor bubble up to the row.
+        if (event.target !== event.currentTarget) {
+            return;
+        }
+
+        const next =
+            event.key === 'ArrowDown'
+                ? rowIndex + 1
+                : event.key === 'ArrowUp'
+                  ? rowIndex - 1
+                  : event.key === 'Enter' || event.key === ' '
+                    ? rowIndex
+                    : null;
+
+        if (next === null || !rows[next]) {
+            return;
+        }
+
+        event.preventDefault();
+        onRowSelect?.(rows[next], next);
+
+        const sibling = event.currentTarget.parentElement?.children[next];
+        (sibling as HTMLElement | undefined)?.focus();
+    }
+
     return (
-        <table className="w-max min-w-full border-separate border-spacing-0 text-left text-sm tabular-nums">
+        <table
+            role={onRowSelect ? 'grid' : undefined}
+            className="w-max min-w-full border-separate border-spacing-0 text-left font-mono text-xs leading-4 tabular-nums"
+        >
             <thead>
                 <tr>
                     {columns.map((column) => (
                         <th
                             key={column}
                             scope="col"
-                            className="sticky top-0 border-r border-b bg-muted px-3 py-1.5 font-medium whitespace-nowrap"
+                            className="sticky top-0 z-10 border-r border-b border-ts-gridline bg-ts-grid-header px-2 py-1 text-center font-medium whitespace-nowrap"
                         >
                             {column}
                         </th>
@@ -53,23 +101,54 @@ export default function DataGrid({
                 </tr>
             </thead>
             <tbody>
-                {rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="hover:bg-accent/50">
-                        {columns.map((column) => (
-                            <td
-                                key={column}
-                                className="border-r border-b px-3 py-1 whitespace-nowrap"
-                                onDoubleClick={() =>
-                                    onCellDoubleClick?.(row, column)
-                                }
-                            >
-                                {renderCell?.(row, column) ?? (
-                                    <Cell value={row[column]} />
-                                )}
-                            </td>
-                        ))}
-                    </tr>
-                ))}
+                {rows.map((row, rowIndex) => {
+                    const selected = rowIndex === selectedRowIndex;
+
+                    return (
+                        <tr
+                            key={rowIndex}
+                            aria-selected={onRowSelect ? selected : undefined}
+                            tabIndex={
+                                onRowSelect
+                                    ? rowIndex === tabbableIndex
+                                        ? 0
+                                        : -1
+                                    : undefined
+                            }
+                            onClick={() => onRowSelect?.(row, rowIndex)}
+                            onKeyDown={
+                                onRowSelect
+                                    ? (event) => onRowKeyDown(event, rowIndex)
+                                    : undefined
+                            }
+                            className={cn(
+                                'group outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ts-focus',
+                                selected
+                                    ? 'bg-ts-row-selected text-white'
+                                    : 'even:bg-white/[0.025] hover:bg-white/[0.06]',
+                            )}
+                        >
+                            {columns.map((column) => (
+                                <td
+                                    key={column}
+                                    className={cn(
+                                        'h-6 border-r border-b border-ts-gridline px-2 py-0.5 whitespace-nowrap',
+                                        (typeof row[column] === 'number' ||
+                                            numericColumns?.has(column)) &&
+                                            'text-right [&>div]:ml-auto',
+                                    )}
+                                    onDoubleClick={() =>
+                                        onCellDoubleClick?.(row, column)
+                                    }
+                                >
+                                    {renderCell?.(row, column) ?? (
+                                        <Cell value={row[column]} />
+                                    )}
+                                </td>
+                            ))}
+                        </tr>
+                    );
+                })}
             </tbody>
         </table>
     );

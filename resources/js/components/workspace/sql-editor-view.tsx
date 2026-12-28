@@ -1,6 +1,5 @@
 import { Play } from 'lucide-react';
-import { useEffect, useEffectEvent, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -45,6 +44,22 @@ export default function SqlEditorView({
         sql: string;
         reason: string;
     } | null>(null);
+    const [selectedRow, setSelectedRow] = useState<
+        QueryResult['rows'][number] | null
+    >(null);
+    const [caret, setCaret] = useState(0);
+    const gutterRef = useRef<HTMLPreElement>(null);
+
+    const beforeCaret = sql.slice(0, caret);
+    const line = beforeCaret.split('\n').length;
+    const column = beforeCaret.length - beforeCaret.lastIndexOf('\n');
+    const lineNumbers = Array.from(
+        { length: sql.split('\n').length },
+        (_, index) => index + 1,
+    ).join('\n');
+
+    const rows = result?.rows.slice(0, MAX_RENDERED_ROWS) ?? [];
+    const selectedIndex = selectedRow ? rows.indexOf(selectedRow) : -1;
 
     async function execute(statement: string, confirmed = false) {
         if (running || statement.trim() === '') {
@@ -106,44 +121,74 @@ export default function SqlEditorView({
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <textarea
-                value={sql}
-                onChange={(event) => onChange(event.target.value)}
-                aria-label="SQL query"
-                placeholder="SELECT * FROM …"
-                spellCheck={false}
-                className="h-2/5 min-h-24 shrink-0 resize-y bg-background p-3 font-mono text-sm outline-none"
-            />
-
-            <div className="flex shrink-0 items-center gap-2 border-y bg-muted/40 px-3 py-1.5">
-                <Button
-                    size="sm"
-                    disabled={running || sql.trim() === ''}
-                    onClick={() => void execute(sql)}
+            {/* The bottom padding keeps the resize grip clear of the text. */}
+            <div className="flex h-2/5 min-h-24 shrink-0 resize-y overflow-hidden bg-ts-app pb-2 font-mono text-xs leading-5">
+                <pre
+                    ref={gutterRef}
+                    aria-hidden
+                    // Extra bottom room matches the textarea's scrollbar.
+                    className="min-w-10 shrink-0 overflow-hidden border-r border-ts-hairline px-2 pt-2 pb-6 text-right font-mono text-ts-text-null select-none"
                 >
-                    {running ? <Spinner /> : <Play />}
-                    Run
-                </Button>
-                <span className="text-xs text-muted-foreground">
-                    Ctrl/⌘ + Enter
-                </span>
-
-                {result && (
-                    <div className="ml-auto flex items-center gap-2 tabular-nums">
-                        <Badge variant="outline">{result.elapsed_ms} ms</Badge>
-                        <Badge variant="secondary">
-                            {result.row_count.toLocaleString()}{' '}
-                            {result.row_count === 1 ? 'row' : 'rows'}
-                        </Badge>
-                    </div>
-                )}
+                    {lineNumbers}
+                </pre>
+                <textarea
+                    value={sql}
+                    onChange={(event) => onChange(event.target.value)}
+                    onSelect={(event) =>
+                        setCaret(event.currentTarget.selectionStart)
+                    }
+                    onScroll={(event) => {
+                        if (gutterRef.current) {
+                            gutterRef.current.scrollTop =
+                                event.currentTarget.scrollTop;
+                        }
+                    }}
+                    aria-label="SQL query"
+                    placeholder="SELECT * FROM …"
+                    spellCheck={false}
+                    // Wrapped lines would drift away from their numbers.
+                    wrap="off"
+                    className="ts-scroll min-w-0 flex-1 resize-none bg-transparent p-2 text-ts-text outline-none placeholder:text-ts-text-null"
+                />
             </div>
 
-            <div className="min-h-0 flex-1 overflow-auto">
+            <div className="flex h-8 shrink-0 items-center gap-3 overflow-hidden border-y border-ts-hairline bg-ts-toolbar px-2 text-xs whitespace-nowrap text-ts-text-muted tabular-nums">
+                <span className="truncate">
+                    line {line}, column {column}, location {beforeCaret.length}
+                </span>
+
+                <div className="ml-auto flex items-center gap-3">
+                    {result && (
+                        <>
+                            <span>{result.elapsed_ms} ms</span>
+                            <span className="text-ts-text">
+                                {result.row_count.toLocaleString()}{' '}
+                                {result.row_count === 1 ? 'row' : 'rows'}
+                            </span>
+                        </>
+                    )}
+                    <span>Ctrl/⌘ + Enter</span>
+                    <Button
+                        size="sm"
+                        disabled={running || sql.trim() === ''}
+                        onClick={() => void execute(sql)}
+                        className="h-6 gap-1 rounded bg-ts-pill-active px-2.5 text-xs text-white hover:bg-ts-focus has-[>svg]:px-2"
+                    >
+                        {running ? (
+                            <Spinner className="size-3" />
+                        ) : (
+                            <Play className="size-3" />
+                        )}
+                        Run
+                    </Button>
+                </div>
+            </div>
+
+            <div className="ts-scroll min-h-0 flex-1 overflow-auto">
                 {error ? (
                     <p
                         role="alert"
-                        className="m-3 rounded-md border border-red-600/30 bg-red-600/10 p-3 font-mono text-sm break-words whitespace-pre-wrap text-red-600 dark:text-red-400"
+                        className="m-2 rounded border border-red-600/30 bg-red-600/10 p-2 font-mono text-xs break-words whitespace-pre-wrap text-red-400"
                     >
                         {error}
                     </p>
@@ -151,17 +196,21 @@ export default function SqlEditorView({
                     <>
                         <DataGrid
                             columns={result.columns}
-                            rows={result.rows.slice(0, MAX_RENDERED_ROWS)}
+                            rows={rows}
+                            selectedRowIndex={
+                                selectedIndex === -1 ? null : selectedIndex
+                            }
+                            onRowSelect={setSelectedRow}
                         />
                         {result.rows.length > MAX_RENDERED_ROWS && (
-                            <p className="p-3 text-sm text-muted-foreground">
+                            <p className="p-2 text-xs text-ts-text-muted">
                                 Showing the first{' '}
                                 {MAX_RENDERED_ROWS.toLocaleString()} rows.
                             </p>
                         )}
                     </>
                 ) : (
-                    <p className="p-3 text-sm text-muted-foreground">
+                    <p className="p-3 text-xs text-ts-text-muted">
                         {running
                             ? 'Running query…'
                             : result
@@ -175,23 +224,29 @@ export default function SqlEditorView({
                 open={active && confirm !== null}
                 onOpenChange={(open) => !open && setConfirm(null)}
             >
-                <DialogContent>
+                <DialogContent className="dark border-ts-hairline bg-ts-toolbar text-ts-text">
                     <DialogHeader>
-                        <DialogTitle>Run destructive statement?</DialogTitle>
-                        <DialogDescription>{confirm?.reason}</DialogDescription>
+                        <DialogTitle className="text-sm">
+                            Run destructive statement?
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-ts-text-muted">
+                            {confirm?.reason}
+                        </DialogDescription>
                     </DialogHeader>
-                    <pre className="max-h-40 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap">
+                    <pre className="ts-scroll max-h-40 overflow-auto rounded border border-ts-control bg-ts-app p-2 font-mono text-xs whitespace-pre-wrap">
                         {confirm?.sql}
                     </pre>
                     <DialogFooter>
                         <Button
                             variant="outline"
+                            size="sm"
                             onClick={() => setConfirm(null)}
                         >
                             Cancel
                         </Button>
                         <Button
                             variant="destructive"
+                            size="sm"
                             onClick={() =>
                                 confirm && void execute(confirm.sql, true)
                             }

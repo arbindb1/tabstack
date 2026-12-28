@@ -71,7 +71,7 @@ export default function CellEditor({
                         commit();
                     }
                 }}
-                className="w-64 resize rounded border bg-background px-1 font-sans text-sm outline-none focus:border-ring"
+                className="ts-scroll w-64 resize rounded-sm border border-ts-focus bg-ts-app px-1 text-left font-mono text-xs leading-4 text-ts-text ring-1 ring-ts-focus outline-none placeholder:text-ts-text-null"
             />
             <button
                 type="button"
@@ -81,10 +81,10 @@ export default function CellEditor({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => setIsNull(!isNull)}
                 className={cn(
-                    'rounded border px-1.5 text-xs leading-5',
+                    'rounded-sm border px-1 text-[10px] leading-4 font-semibold outline-none focus-visible:ring-1 focus-visible:ring-ts-focus',
                     isNull
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent',
+                        ? 'border-ts-focus bg-ts-pill-active text-white'
+                        : 'border-ts-control bg-ts-toolbar text-ts-text-muted hover:text-ts-text',
                 )}
             >
                 NULL

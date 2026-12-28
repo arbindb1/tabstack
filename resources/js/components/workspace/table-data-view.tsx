@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
     Select,
     SelectContent,
@@ -15,13 +14,14 @@ import { update as updateCell } from '@/routes/connections/tables/rows';
 import { api, errorMessage } from './api';
 import CellEditor from './cell-editor';
 import DataGrid, { Cell } from './data-grid';
+import type { InspectorField } from './row-inspector';
 
 type Row = Record<string, unknown>;
 
 type CellRef = { row: Row; column: string };
 
 type Page = {
-    columns: { name: string }[];
+    columns: { name: string; type: string }[];
     rows: Row[];
     primary_key_columns: string[];
     total: number;
@@ -31,6 +31,22 @@ type Page = {
 
 const PAGE_SIZES = [50, 100, 200];
 
+const NUMERIC_TYPE =
+    /^((tiny|small|medium|big)?int(eger|2|4|8)?|decimal|numeric|float[48]?|double|real|money)\b/i;
+
+const BAR_BUTTON =
+    'flex h-6 items-center gap-1 rounded border border-ts-control px-1.5 text-ts-text outline-none hover:bg-ts-grid-header focus-visible:ring-1 focus-visible:ring-ts-focus disabled:pointer-events-none disabled:opacity-40';
+
+function inspectorValue(value: unknown): InspectorField['value'] {
+    if (value === null || value === undefined) {
+        return null;
+    }
+
+    return typeof value === 'object'
+        ? JSON.stringify(value)
+        : (value as InspectorField['value']);
+}
+
 // JavaScript rounds larger integers, so writing one back could hit another row.
 function isRounded(value: unknown): boolean {
     return Number.isInteger(value) && !Number.isSafeInteger(value);
@@ -39,9 +55,12 @@ function isRounded(value: unknown): boolean {
 export default function TableDataView({
     connectionId,
     table,
+    onRowSelect,
 }: {
     connectionId: number;
     table: string;
+    /** Receives the selected row's fields, or null when nothing is selected. */
+    onRowSelect?: (fields: InspectorField[] | null) => void;
 }) {
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(PAGE_SIZES[0]);
@@ -57,6 +76,7 @@ export default function TableDataView({
         null,
     );
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [selectedRow, setSelectedRow] = useState<Row | null>(null);
 
     const url = tableRows.url(
         { connection: connectionId, table: encodeURIComponent(table) },
@@ -110,6 +130,25 @@ export default function TableDataView({
     const readOnly = data !== null && primaryKey.length === 0;
     const busy = loading || saving !== null;
 
+    // A reload brings new row objects, so an old selection stops matching.
+    const selectedIndex =
+        !loading && data && selectedRow ? data.rows.indexOf(selectedRow) : -1;
+    const selected = selectedIndex === -1 ? null : selectedRow;
+
+    const reportSelection = useEffectEvent((row: Row | null) => {
+        onRowSelect?.(
+            row && data
+                ? data.columns.map(({ name, type }) => ({
+                      name,
+                      type,
+                      value: inspectorValue(row[name]),
+                  }))
+                : null,
+        );
+    });
+
+    useEffect(() => reportSelection(selected), [selected]);
+
     function startEditing(row: Row, column: string) {
         const editable =
             !busy &&
@@ -159,6 +198,9 @@ export default function TableDataView({
             return;
         }
 
+        setSelectedRow((current) =>
+            current === row ? response.data.row : current,
+        );
         setResult((current) =>
             current.data
                 ? {
@@ -201,7 +243,7 @@ export default function TableDataView({
             {saveError && (
                 <div
                     role="alert"
-                    className="flex shrink-0 items-start gap-2 border-b bg-red-600/10 px-3 py-1.5 text-sm text-red-600 dark:text-red-400"
+                    className="flex shrink-0 items-start gap-2 border-b border-ts-hairline bg-red-600/10 px-3 py-1.5 text-xs text-red-400"
                 >
                     <p className="min-w-0 flex-1 break-words">{saveError}</p>
                     <button
@@ -217,19 +259,16 @@ export default function TableDataView({
 
             <div
                 className={cn(
-                    'min-h-0 flex-1 overflow-auto',
+                    'ts-scroll min-h-0 flex-1 overflow-auto',
                     loading && data && 'opacity-60',
                 )}
             >
                 {error ? (
-                    <p
-                        role="alert"
-                        className="p-4 text-sm text-red-600 dark:text-red-400"
-                    >
+                    <p role="alert" className="p-4 text-xs text-red-400">
                         {error}
                     </p>
                 ) : !data ? (
-                    <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+                    <p className="flex items-center gap-2 p-4 text-xs text-ts-text-muted">
                         <Spinner /> Loading rows…
                     </p>
                 ) : (
@@ -237,11 +276,22 @@ export default function TableDataView({
                         <DataGrid
                             columns={data.columns.map((column) => column.name)}
                             rows={data.rows}
+                            numericColumns={
+                                new Set(
+                                    data.columns
+                                        .filter(({ type }) =>
+                                            NUMERIC_TYPE.test(type),
+                                        )
+                                        .map(({ name }) => name),
+                                )
+                            }
+                            selectedRowIndex={selected ? selectedIndex : null}
+                            onRowSelect={setSelectedRow}
                             renderCell={renderCell}
                             onCellDoubleClick={startEditing}
                         />
                         {data.rows.length === 0 && (
-                            <p className="p-4 text-sm text-muted-foreground">
+                            <p className="p-4 text-xs text-ts-text-muted">
                                 This table is empty.
                             </p>
                         )}
@@ -249,63 +299,92 @@ export default function TableDataView({
                 )}
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-3 border-t px-3 py-1.5 text-sm">
-                <span className="text-muted-foreground tabular-nums">
-                    {data
-                        ? `${first.toLocaleString()}–${last.toLocaleString()} of ${data.total.toLocaleString()}`
-                        : '—'}
-                </span>
-                {readOnly && (
-                    <span className="text-xs text-muted-foreground">
-                        Read-only (no primary key)
-                    </span>
-                )}
+            <div className="@container shrink-0 border-t border-ts-hairline bg-ts-toolbar">
+                <div className="grid h-8 grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <span className="shrink-0 rounded bg-ts-pill-active px-2.5 py-0.5 font-medium text-white">
+                            Data
+                        </span>
+                        {readOnly && (
+                            <span
+                                className="truncate text-ts-text-muted"
+                                title="Read-only (no primary key)"
+                            >
+                                Read-only (no primary key)
+                            </span>
+                        )}
+                    </div>
 
-                <div className="ml-auto flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || page <= 1}
-                        onClick={() => setPage(page - 1)}
-                    >
-                        <ChevronLeft /> Prev
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || !data || last >= data.total}
-                        onClick={() => setPage(page + 1)}
-                    >
-                        Next <ChevronRight />
-                    </Button>
-                    <Select
-                        disabled={saving !== null}
-                        value={String(perPage)}
-                        onValueChange={(value) => {
-                            setPerPage(Number(value));
-                            setPage(1);
-                        }}
-                    >
-                        <SelectTrigger size="sm" aria-label="Rows per page">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {PAGE_SIZES.map((size) => (
-                                <SelectItem key={size} value={String(size)}>
-                                    {size}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setRefresh(refresh + 1)}
-                    >
-                        <RefreshCw className={cn(loading && 'animate-spin')} />
-                        Refresh
-                    </Button>
+                    <span className="whitespace-nowrap text-ts-text-muted tabular-nums">
+                        {data
+                            ? `${first.toLocaleString()}–${last.toLocaleString()} of ${data.total.toLocaleString()} rows`
+                            : '—'}
+                    </span>
+
+                    <div className="flex items-center justify-end gap-1">
+                        <button
+                            type="button"
+                            title="Previous page"
+                            disabled={busy || page <= 1}
+                            onClick={() => setPage(page - 1)}
+                            className={BAR_BUTTON}
+                        >
+                            <ChevronLeft className="size-3.5" />
+                            <span className="@max-xl:sr-only">Prev</span>
+                        </button>
+                        <button
+                            type="button"
+                            title="Next page"
+                            disabled={busy || !data || last >= data.total}
+                            onClick={() => setPage(page + 1)}
+                            className={BAR_BUTTON}
+                        >
+                            <span className="@max-xl:sr-only">Next</span>
+                            <ChevronRight className="size-3.5" />
+                        </button>
+                        <Select
+                            disabled={saving !== null}
+                            value={String(perPage)}
+                            onValueChange={(value) => {
+                                setPerPage(Number(value));
+                                setPage(1);
+                            }}
+                        >
+                            <SelectTrigger
+                                size="sm"
+                                aria-label="Rows per page"
+                                className="gap-1 rounded border-ts-control px-2 text-xs data-[size=sm]:h-6"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="dark border-ts-hairline bg-ts-toolbar text-ts-text">
+                                {PAGE_SIZES.map((size) => (
+                                    <SelectItem
+                                        key={size}
+                                        value={String(size)}
+                                        className="text-xs"
+                                    >
+                                        {size}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <button
+                            type="button"
+                            title="Refresh"
+                            disabled={busy}
+                            onClick={() => setRefresh(refresh + 1)}
+                            className={BAR_BUTTON}
+                        >
+                            <RefreshCw
+                                className={cn(
+                                    'size-3.5',
+                                    loading && 'animate-spin',
+                                )}
+                            />
+                            <span className="@max-xl:sr-only">Refresh</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
