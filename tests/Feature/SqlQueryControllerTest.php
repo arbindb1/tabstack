@@ -127,3 +127,49 @@ test('connection failures are sanitized and logged without credentials', functio
             && ! str_contains((string) json_encode($context), 'dbuser_zz')
     );
 });
+
+test('overwriting statements and always-true predicates require confirmation', function (string $sql) {
+    ($this->query)($sql)->assertStatus(409)->assertJsonPath('requires_confirmation', true);
+
+    expect(($this->itemCount)())->toBe(2);
+})->with([
+    'replace into items values (1, \'z\')',
+    'insert or replace into items values (1, \'z\')',
+    'update or replace items set id = 2 where id = 1',
+    'with x as (select 1) replace into items values (1, \'z\')',
+    'create or replace view v as select 1',
+    "vacuum into 'copy.sqlite'",
+    'delete from items where 1=1',
+    'delete from items where 1',
+    'delete from items where true',
+    "delete from items where 'a' = 'a'",
+    'delete from items where id = id',
+    'delete from items where (1 = 1) and 2 > 1',
+    'delete from items where id = 1 or 1=1',
+    "update items set name = 'z' where 1=1 returning id",
+]);
+
+test('real predicates and the replace function run without confirmation', function (string $sql) {
+    ($this->query)($sql)->assertOk();
+})->with([
+    "select replace(name, 'a', 'b') from items",
+    "update items set name = replace(name, 'a', 'b') where id = 1",
+    'delete from items where 1=1 and id = 99',
+    'delete from items where id = 99 or 1=0',
+    "delete from items where 'a' = 'b'",
+    "delete from items where name = 'zz'",
+]);
+
+test('attach is rejected on sqlite even when confirmed', function (string $sql) {
+    $target = $this->path.'-attached';
+
+    ($this->query)(str_replace('?', $target, $sql), ['confirmed' => true])
+        ->assertStatus(422)
+        ->assertJsonPath('error', 'ATTACH is not allowed on SQLite connections.');
+
+    expect(file_exists($target))->toBeFalse();
+})->with([
+    "attach database '?' as other",
+    "/* note */ ATTACH '?' AS other",
+    "; attach '?' as other",
+]);

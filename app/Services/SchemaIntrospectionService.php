@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DatabaseConnection;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Schema;
+use PDOException;
 
 class SchemaIntrospectionService
 {
@@ -17,13 +18,19 @@ class SchemaIntrospectionService
      */
     public function tree(DatabaseConnection $connection): array
     {
-        $this->connections->connect($connection);
+        $laravelConnection = $this->connections->connect($connection);
 
         $name = $this->connections->nameFor($connection);
 
-        return array_values(collect(Schema::connection($name)->getTables())
-            ->map(fn (array $table) => $this->describeTable($name, $table['name']))
-            ->all());
+        try {
+            $tables = Schema::connection($name)->getTables($this->currentSchema($laravelConnection));
+
+            return array_values(collect($tables)
+                ->map(fn (array $table) => $this->describeTable($name, $table['name']))
+                ->all());
+        } catch (PDOException $e) {
+            throw $this->connections->queryFailure($e, $connection);
+        }
     }
 
     /**
@@ -35,7 +42,11 @@ class SchemaIntrospectionService
     {
         $this->connections->connect($connection);
 
-        return $this->describeTable($this->connections->nameFor($connection), $table)['columns'];
+        try {
+            return $this->describeTable($this->connections->nameFor($connection), $table)['columns'];
+        } catch (PDOException $e) {
+            throw $this->connections->queryFailure($e, $connection);
+        }
     }
 
     /**
@@ -43,13 +54,22 @@ class SchemaIntrospectionService
      */
     public function tableExists(Connection $connection, string $table): bool
     {
-        $builder = $connection->getSchemaBuilder();
+        $tables = $connection->getSchemaBuilder()->getTables($this->currentSchema($connection));
 
-        $schema = $connection->getDriverName() === 'pgsql'
-            ? $connection->scalar('select current_schema()')
-            : $builder->getCurrentSchemaListing();
+        return in_array($table, array_column($tables, 'name'), true);
+    }
 
-        return in_array($table, array_column($builder->getTables($schema), 'name'), true);
+    /**
+     * The schema that unqualified table names resolve to: the search path's
+     * current schema (PostgreSQL), the database (MySQL) or "main" (SQLite).
+     *
+     * @return string|array<string>|null
+     */
+    private function currentSchema(Connection $connection): string|array|null
+    {
+        return $connection->getDriverName() === 'pgsql'
+            ? (string) ($connection->scalar('select current_schema()') ?? 'public')
+            : $connection->getSchemaBuilder()->getCurrentSchemaListing();
     }
 
     /**

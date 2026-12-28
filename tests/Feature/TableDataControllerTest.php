@@ -164,3 +164,13 @@ test('other users cannot edit rows', function (array $body) {
     'valid body' => [['primary_key' => ['id' => 1], 'column' => 'nickname', 'value' => 'x']],
     'invalid body' => [[]],
 ]);
+
+test('update errors redact connection details', function () {
+    (new PDO('sqlite:'.$this->path))->exec(
+        "create trigger guard before update on people begin select raise(abort, 'denied for {$this->path}'); end"
+    );
+
+    ($this->edit)('people', ['primary_key' => ['id' => 1], 'column' => 'nickname', 'value' => 'z'])
+        ->assertStatus(422)
+        ->assertJsonPath('error', 'SQLSTATE[23000]: denied for [redacted]');
+});

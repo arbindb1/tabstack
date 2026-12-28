@@ -6,6 +6,7 @@ use App\Services\DynamicConnectionService;
 use App\Services\SchemaIntrospectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -109,3 +110,42 @@ test('the schema endpoint returns the introspected tree as json', function () {
     DB::purge(app(DynamicConnectionService::class)->nameFor($connection));
     unlink($path);
 });
+
+test('tables outside the current schema are not listed', function () {
+    $path = createIntrospectableSqliteDatabase('widgets', fn ($table) => $table->id());
+    $connection = DatabaseConnection::factory()->sqlite()->create(['database' => $path]);
+
+    app(DynamicConnectionService::class)->connect($connection)
+        ->unprepared("attach database ':memory:' as other; create table other.hidden (id integer)");
+
+    $tree = app(SchemaIntrospectionService::class)->tree($connection);
+
+    expect(array_column($tree, 'name'))->toBe(['widgets']);
+
+    DB::purge(app(DynamicConnectionService::class)->nameFor($connection));
+    unlink($path);
+});
+
+test('errors after connecting are sanitized and logged without the path', function (string $route, array $parameters) {
+    Log::spy();
+    $path = tempnam(sys_get_temp_dir(), 'tabstack');
+    file_put_contents($path, str_repeat('not a database ', 100));
+    $user = User::factory()->create();
+    $connection = DatabaseConnection::factory()->sqlite()->for($user)->create(['database' => $path]);
+
+    $this->actingAs($user)
+        ->getJson(route($route, [$connection, ...$parameters]))
+        ->assertStatus(422)
+        ->assertExactJson(['error' => 'Could not read from the database.', 'message' => 'Could not read from the database.']);
+
+    Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $message, array $context) => ! str_contains($context['error'], basename($path))
+            && ! str_contains($context['error'], 'select')
+    );
+
+    DB::purge(app(DynamicConnectionService::class)->nameFor($connection));
+    unlink($path);
+})->with([
+    'schema tree' => ['connections.schema', []],
+    'table rows' => ['connections.tables.rows', ['items']],
+]);

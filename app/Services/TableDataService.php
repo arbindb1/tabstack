@@ -22,37 +22,41 @@ class TableDataService
      */
     public function paginate(DatabaseConnection $connection, string $table, int $page, int $perPage): array
     {
-        $laravelConnection = $this->connectToTable($connection, $table);
+        try {
+            $laravelConnection = $this->connectToTable($connection, $table);
 
-        $total = $laravelConnection->table($table)->count();
+            $total = $laravelConnection->table($table)->count();
 
-        $columns = $this->schema->columns($connection, $table);
+            $columns = $this->schema->columns($connection, $table);
 
-        $primaryKey = $this->schema->primaryKeyColumns($laravelConnection, $table);
+            $primaryKey = $this->schema->primaryKeyColumns($laravelConnection, $table);
 
-        $orderBy = $primaryKey
-            ?: array_slice(array_column($columns, 'name'), 0, 1);
+            $orderBy = $primaryKey
+                ?: array_slice(array_column($columns, 'name'), 0, 1);
 
-        $query = $laravelConnection->table($table);
+            $query = $laravelConnection->table($table);
 
-        foreach ($orderBy as $column) {
-            $query->orderBy($column);
+            foreach ($orderBy as $column) {
+                $query->orderBy($column);
+            }
+
+            $rows = array_values($query
+                ->forPage($page, $perPage)
+                ->get()
+                ->map(fn (object $row) => (array) $row)
+                ->all());
+
+            return [
+                'columns' => $columns,
+                'rows' => $rows,
+                'primary_key_columns' => $primaryKey,
+                'total' => $total,
+                'page' => $page,
+                'per_page' => $perPage,
+            ];
+        } catch (PDOException $e) {
+            throw $this->connections->queryFailure($e, $connection);
         }
-
-        $rows = array_values($query
-            ->forPage($page, $perPage)
-            ->get()
-            ->map(fn (object $row) => (array) $row)
-            ->all());
-
-        return [
-            'columns' => $columns,
-            'rows' => $rows,
-            'primary_key_columns' => $primaryKey,
-            'total' => $total,
-            'page' => $page,
-            'per_page' => $perPage,
-        ];
     }
 
     /**
@@ -65,6 +69,19 @@ class TableDataService
      * @throws NotFoundHttpException when the table or row does not exist
      */
     public function updateCell(DatabaseConnection $connection, string $table, array $primaryKey, string $column, mixed $value): array
+    {
+        try {
+            return $this->performUpdate($connection, $table, $primaryKey, $column, $value);
+        } catch (PDOException $e) {
+            throw $this->connections->queryFailure($e, $connection);
+        }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $primaryKey
+     * @return array{updated: int, row: array<string, mixed>}
+     */
+    private function performUpdate(DatabaseConnection $connection, string $table, array $primaryKey, string $column, mixed $value): array
     {
         $laravelConnection = $this->connectToTable($connection, $table);
 
@@ -107,7 +124,7 @@ class TableDataService
             // value, so only a missing row means the edit found nothing.
             $stored = $row(array_key_exists($column, $primaryKey) ? [...$primaryKey, $column => $value] : $primaryKey)->first();
         } catch (PDOException $e) {
-            throw new InvalidArgumentException($this->sanitizedError($e));
+            throw new InvalidArgumentException($this->sanitizedError($e, $connection));
         }
 
         if ($stored === null) {
@@ -130,13 +147,13 @@ class TableDataService
 
     /**
      * SQLSTATE and the first line of the driver message, without the statement
-     * or its bindings.
+     * or its bindings, and with connection details redacted.
      */
-    private function sanitizedError(PDOException $e): string
+    private function sanitizedError(PDOException $e, DatabaseConnection $connection): string
     {
         $state = $e->errorInfo[0] ?? $e->getCode();
         $message = strtok((string) ($e->errorInfo[2] ?? 'Update failed'), "\r\n");
 
-        return "SQLSTATE[{$state}]: {$message}";
+        return "SQLSTATE[{$state}]: ".$this->connections->redact((string) $message, $connection->toConnectionConfig());
     }
 }

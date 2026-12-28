@@ -6,6 +6,7 @@ use App\Exceptions\DatabaseConnectionException;
 use App\Models\DatabaseConnection;
 use App\Support\SqlitePathGuard;
 use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -91,18 +92,11 @@ class DynamicConnectionService
         $message = $e->getMessage();
 
         // Only the message is logged: stack traces can carry the password.
-        $secrets = array_filter([
-            $attributes['password'],
-            $attributes['username'],
-            $attributes['host'],
-            $attributes['database'],
-        ]);
-
         Log::warning('Database connection failed.', [
             'connection_id' => $connectionId,
             'driver' => $attributes['driver'],
             'code' => $e->getCode(),
-            'error' => str_replace($secrets, '[redacted]', $message),
+            'error' => $this->redact($message, $attributes),
         ]);
 
         return match (true) {
@@ -111,6 +105,43 @@ class DynamicConnectionService
             (bool) preg_match('/refused|could not connect|timed out|timeout|\[2002\]|getaddrinfo|could not translate host/i', $message) => 'Connection refused or server unreachable.',
             default => 'Could not connect to the database.',
         };
+    }
+
+    /**
+     * Log a failure of a query run after connecting, and return a client-safe
+     * exception that carries none of the driver message.
+     */
+    public function queryFailure(PDOException $e, DatabaseConnection $connection): DatabaseConnectionException
+    {
+        // QueryException appends the SQL and bindings; log the driver's first line only.
+        $cause = $e instanceof QueryException ? $e->getPrevious() ?? $e : $e;
+
+        Log::warning('Database query failed.', [
+            'connection_id' => $connection->id,
+            'driver' => $connection->driver,
+            'code' => $e->getCode(),
+            'error' => $this->redact((string) strtok($cause->getMessage(), "\r\n"), $connection->toConnectionConfig()),
+        ]);
+
+        return new DatabaseConnectionException('Could not read from the database.');
+    }
+
+    /**
+     * Replace a connection's credentials and location in a message.
+     *
+     * @param  array{driver: string, host: ?string, port: ?string, database: string, username: ?string, password: ?string}  $attributes
+     */
+    public function redact(string $message, array $attributes): string
+    {
+        $secrets = array_filter([
+            $attributes['password'],
+            $attributes['username'],
+            $attributes['host'],
+            $attributes['database'],
+            $attributes['driver'] === 'sqlite' ? realpath($attributes['database']) : null,
+        ]);
+
+        return str_replace($secrets, '[redacted]', $message);
     }
 
     protected function connectionName(int|string $suffix): string
