@@ -1,21 +1,27 @@
-import { Head } from '@inertiajs/react';
-import ConnectionForm from '@/components/connection-form';
-import Heading from '@/components/heading';
+import { Head, usePage } from '@inertiajs/react';
+import ConnectionForm, { ConnectionDialog } from '@/components/connection-form';
+import type { ConnectionFormValues } from '@/components/connection-form';
 import { index, store } from '@/routes/connections';
 
+const DRIVERS: ConnectionFormValues['driver'][] = ['mysql', 'pgsql', 'sqlite'];
+
 export default function CreateConnection() {
+    const { url } = usePage();
+    const requested = new URLSearchParams(url.split('?')[1]).get('driver');
+    const driver = DRIVERS.find((key) => key === requested) ?? 'mysql';
+
     return (
         <>
             <Head title="New connection" />
 
-            <div className="max-w-xl space-y-6 p-4">
-                <Heading
-                    title="New connection"
-                    description="Add a database connection"
+            <ConnectionDialog title="New connection">
+                <ConnectionForm
+                    key={driver}
+                    connection={{ driver }}
+                    submitUrl={store.url()}
+                    method="post"
                 />
-
-                <ConnectionForm submitUrl={store.url()} method="post" />
-            </div>
+            </ConnectionDialog>
         </>
     );
 }

@@ -1,6 +1,5 @@
 import { Head } from '@inertiajs/react';
-import ConnectionForm from '@/components/connection-form';
-import Heading from '@/components/heading';
+import ConnectionForm, { ConnectionDialog } from '@/components/connection-form';
 import { index, update } from '@/routes/connections';
 
 type Connection = {
@@ -22,12 +21,7 @@ export default function EditConnection({
         <>
             <Head title="Edit connection" />
 
-            <div className="max-w-xl space-y-6 p-4">
-                <Heading
-                    title="Edit connection"
-                    description="Update this database connection"
-                />
-
+            <ConnectionDialog title="Edit connection">
                 <ConnectionForm
                     connection={{
                         name: connection.name,
@@ -41,7 +35,7 @@ export default function EditConnection({
                     submitUrl={update.url(connection.id)}
                     method="put"
                 />
-            </div>
+            </ConnectionDialog>
         </>
     );
 }
