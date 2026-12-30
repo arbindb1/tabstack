@@ -8,8 +8,8 @@ export default function AuthSimpleLayout({
     description,
 }: AuthLayoutProps) {
     return (
-        <div className="dark ts-auth flex min-h-svh items-center justify-center bg-ts-workspace p-4 text-ts-text">
-            <main className="w-full max-w-sm rounded-lg border border-[#3d3d3d] bg-ts-card p-6 sm:p-8">
+        <div className="flex min-h-svh items-center justify-center bg-ts-workspace p-4 text-ts-text">
+            <main className="w-full max-w-sm rounded-lg border border-ts-hairline bg-ts-card p-6 sm:p-8">
                 <Link
                     href={home()}
                     className="mx-auto flex w-fit items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ts-focus"

@@ -83,7 +83,7 @@ export default function CellEditor({
                 className={cn(
                     'rounded-sm border px-1 text-[10px] leading-4 font-semibold outline-none focus-visible:ring-1 focus-visible:ring-ts-focus',
                     isNull
-                        ? 'border-ts-focus bg-ts-pill-active text-white'
+                        ? 'border-ts-focus bg-ts-pill-active text-ts-on-accent'
                         : 'border-ts-control bg-ts-toolbar text-ts-text-muted hover:text-ts-text',
                 )}
             >

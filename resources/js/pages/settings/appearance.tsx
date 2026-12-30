@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
-import AppearanceTabs from '@/components/appearance-tabs';
 import Heading from '@/components/heading';
+import ThemeSettingsPanel from '@/components/theme/theme-settings';
 import { edit as editAppearance } from '@/routes/appearance';
 
 export default function Appearance() {
@@ -14,9 +14,9 @@ export default function Appearance() {
                 <Heading
                     variant="small"
                     title="Appearance settings"
-                    description="Update the appearance settings for your account"
+                    description="Mode, theme, colours and text for this browser"
                 />
-                <AppearanceTabs />
+                <ThemeSettingsPanel />
             </div>
         </>
     );

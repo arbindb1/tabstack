@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'dark') == 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,26 +7,33 @@
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
             (function() {
-                const appearance = '{{ $appearance ?? "system" }}';
+                const appearance = @js($appearance ?? 'dark');
+                const root = document.documentElement;
+                const dark = appearance === 'dark'
+                    || (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-                if (appearance === 'system') {
-                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                root.classList.toggle('dark', dark);
 
-                    if (prefersDark) {
-                        document.documentElement.classList.add('dark');
+                // Custom colours, before the first paint.
+                try {
+                    const theme = JSON.parse(localStorage.getItem('tabstack-theme-vars'));
+
+                    if (theme) {
+                        root.style.fontSize = theme.fontSize + 'px';
+                        Object.entries(theme[dark ? 'dark' : 'light']).forEach(([name, value]) => root.style.setProperty(name, value));
                     }
-                }
+                } catch {}
             })();
         </script>
 
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {
-                background-color: oklch(1 0 0);
+                background-color: var(--color-ts-workspace, #f4f4f5);
             }
 
             html.dark {
-                background-color: oklch(0.145 0 0);
+                background-color: var(--color-ts-workspace, #222222);
             }
         </style>
 

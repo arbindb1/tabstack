@@ -15,7 +15,7 @@ export function Cell({ value }: { value: unknown }) {
 
     if (text === null || text === '') {
         return (
-            <span className="text-ts-text-null select-none group-aria-selected:text-white/70">
+            <span className="text-ts-text-null select-none group-aria-selected:text-ts-on-selected/70">
                 {text === null ? 'NULL' : 'EMPTY'}
             </span>
         );
@@ -89,7 +89,7 @@ export default function DataGrid({
         <table
             role={onRowSelect ? 'grid' : undefined}
             aria-label={label}
-            className="w-max min-w-full border-separate border-spacing-0 text-left font-mono text-xs leading-4 tabular-nums"
+            className="w-max min-w-full border-separate border-spacing-0 text-left font-mono text-(length:--ts-code-size) leading-(--ts-code-line) text-ts-data tabular-nums"
         >
             <thead>
                 <tr>
@@ -97,7 +97,7 @@ export default function DataGrid({
                         <th
                             key={column}
                             scope="col"
-                            className="sticky top-0 z-10 border-r border-b border-ts-gridline bg-ts-grid-header px-2 py-1 text-center font-medium whitespace-nowrap"
+                            className="sticky top-0 z-10 border-r border-b border-ts-gridline bg-ts-grid-header px-2 py-1 text-center font-medium whitespace-nowrap text-ts-text"
                         >
                             {column}
                         </th>
@@ -128,15 +128,15 @@ export default function DataGrid({
                             className={cn(
                                 'group outline-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ts-focus',
                                 selected
-                                    ? 'bg-ts-row-selected text-white focus-visible:outline-white'
-                                    : 'even:bg-white/[0.025] hover:bg-white/[0.06]',
+                                    ? 'bg-ts-row-selected text-ts-on-selected focus-visible:outline-ts-on-selected'
+                                    : 'even:bg-(--ts-stripe) hover:bg-ts-text/10',
                             )}
                         >
                             {columns.map((column) => (
                                 <td
                                     key={column}
                                     className={cn(
-                                        'h-6 border-r border-b border-ts-gridline px-2 py-0.5 whitespace-nowrap',
+                                        'h-(--ts-row-height) border-r border-b border-ts-gridline px-2 py-0.5 whitespace-nowrap',
                                         (typeof row[column] === 'number' ||
                                             numericColumns?.has(column)) &&
                                             'text-right [&>div]:ml-auto',

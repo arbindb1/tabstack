@@ -35,7 +35,7 @@ export function ConnectionDialog({
     children: ReactNode;
 }) {
     return (
-        <div className="flex flex-1 items-center justify-center bg-ts-app p-4 text-ts-text [color-scheme:dark]">
+        <div className="flex flex-1 items-center justify-center bg-ts-app p-4 text-ts-text">
             <section className="w-full max-w-lg overflow-hidden rounded-lg border border-ts-hairline bg-ts-card">
                 <header className="flex items-center justify-between border-b border-ts-hairline bg-ts-grid-header py-1.5 pr-2 pl-4">
                     <h1 className="text-sm font-semibold">{title}</h1>
@@ -74,7 +74,10 @@ function Field({
             </label>
             <div className="min-w-0 space-y-1">
                 {children}
-                <InputError message={error} className="text-xs text-red-400" />
+                <InputError
+                    message={error}
+                    className="text-xs text-ts-danger"
+                />
             </div>
         </div>
     );
@@ -257,12 +260,12 @@ export default function ConnectionForm({
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ts-hairline px-4 py-3">
                 <p role="status" className="mr-auto text-xs">
                     {testResult === 'success' && (
-                        <span className="text-green-400">
+                        <span className="text-ts-success">
                             Connection succeeded
                         </span>
                     )}
                     {testResult === 'failure' && (
-                        <span className="text-red-400">
+                        <span className="text-ts-danger">
                             Connection failed. Check the details and try again.
                         </span>
                     )}
@@ -280,7 +283,7 @@ export default function ConnectionForm({
                 <button
                     type="submit"
                     disabled={processing}
-                    className={`${buttonClass} border-ts-pill-active bg-ts-pill-active text-white hover:bg-ts-row-selected`}
+                    className={`${buttonClass} border-ts-pill-active bg-ts-pill-active text-ts-on-accent hover:bg-ts-row-selected`}
                 >
                     Save
                 </button>

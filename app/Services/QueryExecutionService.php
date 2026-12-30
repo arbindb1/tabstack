@@ -74,6 +74,23 @@ class QueryExecutionService
     }
 
     /**
+     * The same checks run() applies, for statements executed elsewhere.
+     *
+     * @return array{forbidden: ?string, destructive: ?string}
+     */
+    public function inspect(string $sql, string $driver): array
+    {
+        $code = $this->maskLiteralsAndComments(trim($sql), $driver);
+
+        return [
+            'forbidden' => $driver === 'sqlite' && $this->attachesDatabase($code)
+                ? 'ATTACH is not allowed on SQLite connections.'
+                : null,
+            'destructive' => $this->destructiveReason($code),
+        ];
+    }
+
+    /**
      * SQLSTATE and the first line of the driver message. Later lines can echo
      * the statement back (PostgreSQL does).
      */

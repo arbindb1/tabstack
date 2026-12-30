@@ -33,13 +33,14 @@ class TabController extends Controller
             'type' => ['required', 'in:table,sql'],
             'label' => ['required', 'string', 'max:255'],
             'table_name' => ['required_if:type,table', 'nullable', 'string', 'max:255'],
+            'sql_body' => ['sometimes', 'nullable', 'string'],
         ]);
 
         $tab = $connection->tabs()->create([
             'type' => $data['type'],
             'label' => $data['label'],
             'table_name' => $data['table_name'] ?? null,
-            'sql_body' => $data['type'] === 'sql' ? '' : null,
+            'sql_body' => $data['type'] === 'sql' ? ($data['sql_body'] ?? '') : null,
             'position' => (int) $connection->tabs()->max('position') + 1,
             'is_active' => true,
         ]);

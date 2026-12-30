@@ -7,6 +7,7 @@ use App\Http\Requests\DatabaseConnectionRequest;
 use App\Models\DatabaseConnection;
 use App\Services\DynamicConnectionService;
 use App\Services\SchemaIntrospectionService;
+use App\Support\UploadLimit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ class DatabaseConnectionController extends Controller
 
         return Inertia::render('connections/show', [
             'connection' => $connection->only(['id', 'name', 'driver', 'database']),
+            'maxUploadBytes' => UploadLimit::bytes(),
         ]);
     }
 

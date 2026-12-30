@@ -251,7 +251,7 @@ export default function TableDataView({
             {saveError && (
                 <div
                     role="alert"
-                    className="flex shrink-0 items-start gap-2 border-b border-ts-hairline bg-red-600/10 px-3 py-1.5 text-xs text-red-400"
+                    className="flex shrink-0 items-start gap-2 border-b border-ts-hairline bg-red-600/10 px-3 py-1.5 text-xs text-ts-danger"
                 >
                     <p className="min-w-0 flex-1 break-words">{saveError}</p>
                     <button
@@ -272,7 +272,7 @@ export default function TableDataView({
                 )}
             >
                 {error ? (
-                    <p role="alert" className="p-4 text-xs text-red-400">
+                    <p role="alert" className="p-4 text-xs text-ts-danger">
                         {error}
                     </p>
                 ) : !data ? (
@@ -311,7 +311,7 @@ export default function TableDataView({
             <div className="@container shrink-0 border-t border-ts-hairline bg-ts-toolbar">
                 <div className="grid h-8 grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 text-xs">
                     <div className="flex min-w-0 items-center gap-2">
-                        <span className="shrink-0 rounded bg-ts-pill-active px-2.5 py-0.5 font-medium text-white">
+                        <span className="shrink-0 rounded bg-ts-pill-active px-2.5 py-0.5 font-medium text-ts-on-accent">
                             Data
                         </span>
                         {readOnly && (
@@ -366,7 +366,7 @@ export default function TableDataView({
                             >
                                 <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="dark border-ts-hairline bg-ts-toolbar text-ts-text">
+                            <SelectContent className="border-ts-hairline bg-ts-toolbar text-ts-text">
                                 {PAGE_SIZES.map((size) => (
                                     <SelectItem
                                         key={size}

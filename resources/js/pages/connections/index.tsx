@@ -1,8 +1,9 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { LogOut, Menu, Plus, Search, Settings } from 'lucide-react';
+import { LogOut, Menu, Palette, Plus, Search, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { MouseEvent } from 'react';
 import DatabaseConnectionController from '@/actions/App/Http/Controllers/DatabaseConnectionController';
+import ThemeDialog from '@/components/theme/theme-dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -62,6 +63,7 @@ export default function ConnectionsIndex({
 }) {
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<number | null>(null);
+    const [themeOpen, setThemeOpen] = useState(false);
 
     const term = search.trim().toLowerCase();
     const matches = connections.filter((connection) =>
@@ -121,7 +123,7 @@ export default function ConnectionsIndex({
                                     <DropdownMenuItem
                                         key={driver.key}
                                         asChild
-                                        className="cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-white"
+                                        className="cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-ts-on-selected"
                                     >
                                         <Link
                                             href={create({
@@ -158,8 +160,15 @@ export default function ConnectionsIndex({
                                 className="min-w-40 border-ts-control bg-ts-card text-ts-text"
                             >
                                 <DropdownMenuItem
+                                    onSelect={() => setThemeOpen(true)}
+                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-ts-on-selected"
+                                >
+                                    <Palette />
+                                    Appearance
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
                                     asChild
-                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-white"
+                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-ts-on-selected"
                                 >
                                     <Link href={editProfile()}>
                                         <Settings />
@@ -168,7 +177,7 @@ export default function ConnectionsIndex({
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     asChild
-                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-white"
+                                    className="w-full cursor-pointer gap-2 focus:bg-ts-row-selected focus:text-ts-on-selected"
                                 >
                                     <Link
                                         href={logout()}
@@ -203,7 +212,7 @@ export default function ConnectionsIndex({
                                         onFocus={() =>
                                             setSelectedId(connection.id)
                                         }
-                                        className={`flex items-center gap-2 border-b border-ts-gridline pr-3 ${selected ? 'bg-ts-row-selected' : 'hover:bg-ts-grid-header'}`}
+                                        className={`flex items-center gap-2 border-b border-ts-gridline pr-3 ${selected ? 'bg-ts-row-selected text-ts-on-selected' : 'hover:bg-ts-grid-header'}`}
                                     >
                                         <Link
                                             href={show(connection.id)}
@@ -211,7 +220,7 @@ export default function ConnectionsIndex({
                                                 handleRowClick(e, connection.id)
                                             }
                                             aria-current={selected || undefined}
-                                            className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset ${selected ? 'focus-visible:ring-white' : 'focus-visible:ring-ts-focus'}`}
+                                            className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset ${selected ? 'focus-visible:ring-ts-on-selected' : 'focus-visible:ring-ts-focus'}`}
                                         >
                                             <DriverBadge
                                                 driver={connection.driver}
@@ -229,7 +238,7 @@ export default function ConnectionsIndex({
                                                     {connection.name}
                                                 </span>
                                                 <span
-                                                    className={`block truncate font-mono text-xs ${selected ? 'text-ts-text' : 'text-ts-text-muted'}`}
+                                                    className={`block truncate font-mono text-xs ${selected ? '' : 'text-ts-text-muted'}`}
                                                 >
                                                     {connection.host ||
                                                         driverInfo(
@@ -258,7 +267,7 @@ export default function ConnectionsIndex({
                                                     type="submit"
                                                     disabled={processing}
                                                     aria-label={`Delete ${connection.name}`}
-                                                    className={`${actionClass} text-red-400`}
+                                                    className={`${actionClass} text-ts-danger`}
                                                 >
                                                     Delete
                                                 </button>
@@ -271,6 +280,8 @@ export default function ConnectionsIndex({
                     )}
                 </section>
             </div>
+
+            <ThemeDialog open={themeOpen} onOpenChange={setThemeOpen} />
         </>
     );
 }

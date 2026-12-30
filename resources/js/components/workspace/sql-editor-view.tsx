@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react';
+import { Bookmark, Download, Play } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,8 +11,11 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { query } from '@/routes/connections';
-import { api, errorMessage } from './api';
+import { api, errorMessage, saveFile } from './api';
+import { toCsv } from './to-csv';
 import DataGrid from './data-grid';
+import SqlTextarea from './sql-textarea';
+import type { SavedQuery } from './use-saved-queries';
 
 type QueryResult = {
     columns: string[];
@@ -30,12 +33,22 @@ export default function SqlEditorView({
     sql,
     onChange,
     onSave,
+    driver,
+    tables,
+    queries,
+    onSaveQuery,
+    onQueryUsed,
 }: {
     connectionId: number;
     active: boolean;
     sql: string;
     onChange: (sql: string) => void;
     onSave: () => void;
+    driver: string;
+    tables: string[];
+    queries: SavedQuery[];
+    onSaveQuery: (sql: string) => void;
+    onQueryUsed: (query: SavedQuery) => void;
 }) {
     const [running, setRunning] = useState(false);
     const [result, setResult] = useState<QueryResult | null>(null);
@@ -49,6 +62,7 @@ export default function SqlEditorView({
     >(null);
     const [caret, setCaret] = useState(0);
     const gutterRef = useRef<HTMLPreElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     const beforeCaret = sql.slice(0, caret);
     const line = beforeCaret.split('\n').length;
@@ -101,7 +115,35 @@ export default function SqlEditorView({
         }
     }
 
+    /** Save the highlighted text, or the whole editor when nothing is. */
+    function saveQuery() {
+        const textarea = textareaRef.current;
+        const selected = textarea
+            ? sql.slice(textarea.selectionStart, textarea.selectionEnd)
+            : '';
+        const statement = selected.trim() || sql.trim();
+
+        if (statement !== '') {
+            onSaveQuery(statement);
+        }
+    }
+
     const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+        if (
+            event.key.toLowerCase() === 's' &&
+            (event.metaKey || event.ctrlKey) &&
+            !event.shiftKey &&
+            !event.altKey
+        ) {
+            event.preventDefault();
+
+            if (!event.repeat && !confirm) {
+                saveQuery();
+            }
+
+            return;
+        }
+
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
 
@@ -124,7 +166,7 @@ export default function SqlEditorView({
     return (
         <div className="flex h-full min-h-0 flex-col">
             {/* The bottom padding keeps the resize grip clear of the text. */}
-            <div className="flex h-2/5 min-h-24 shrink-0 resize-y overflow-hidden bg-ts-app pb-2 font-mono text-xs leading-5">
+            <div className="flex h-2/5 min-h-24 shrink-0 resize-y overflow-hidden bg-ts-app pb-2 font-mono text-(length:--ts-code-size) leading-(--ts-code-line)">
                 <pre
                     ref={gutterRef}
                     aria-hidden
@@ -133,24 +175,20 @@ export default function SqlEditorView({
                 >
                     {lineNumbers}
                 </pre>
-                <textarea
+                <SqlTextarea
+                    textareaRef={textareaRef}
                     value={sql}
-                    onChange={(event) => onChange(event.target.value)}
-                    onSelect={(event) =>
-                        setCaret(event.currentTarget.selectionStart)
-                    }
-                    onScroll={(event) => {
+                    onChange={onChange}
+                    onCaretChange={setCaret}
+                    onScrollTop={(scrollTop) => {
                         if (gutterRef.current) {
-                            gutterRef.current.scrollTop =
-                                event.currentTarget.scrollTop;
+                            gutterRef.current.scrollTop = scrollTop;
                         }
                     }}
-                    aria-label="SQL query"
-                    placeholder="SELECT * FROM …"
-                    spellCheck={false}
-                    // Wrapped lines would drift away from their numbers.
-                    wrap="off"
-                    className="ts-scroll min-w-0 flex-1 resize-none bg-transparent p-2 text-ts-text outline-none placeholder:text-ts-text-null focus-visible:ring-1 focus-visible:ring-ts-focus focus-visible:ring-inset"
+                    tables={tables}
+                    queries={queries}
+                    driver={driver}
+                    onQueryUsed={onQueryUsed}
                 />
             </div>
 
@@ -170,11 +208,42 @@ export default function SqlEditorView({
                         </>
                     )}
                     <span>Ctrl/⌘ + Enter</span>
+                    {result && result.columns.length > 0 && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            title="Download these results as CSV"
+                            onClick={() =>
+                                saveFile(
+                                    new Blob(
+                                        [toCsv(result.columns, result.rows)],
+                                        { type: 'text/csv;charset=utf-8' },
+                                    ),
+                                    'query_results.csv',
+                                )
+                            }
+                            className="h-6 gap-1 rounded px-2.5 text-xs focus-visible:ring-ts-focus has-[>svg]:px-2"
+                        >
+                            <Download className="size-3" />
+                            CSV
+                        </Button>
+                    )}
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={sql.trim() === ''}
+                        onClick={saveQuery}
+                        title="Save query (Ctrl/⌘ + S)"
+                        className="h-6 gap-1 rounded px-2.5 text-xs focus-visible:ring-ts-focus has-[>svg]:px-2"
+                    >
+                        <Bookmark className="size-3" />
+                        Save
+                    </Button>
                     <Button
                         size="sm"
                         disabled={running || sql.trim() === ''}
                         onClick={() => void execute(sql)}
-                        className="h-6 gap-1 rounded bg-ts-pill-active px-2.5 text-xs text-white hover:bg-ts-row-selected focus-visible:ring-ts-focus has-[>svg]:px-2"
+                        className="h-6 gap-1 rounded bg-ts-pill-active px-2.5 text-xs text-ts-on-accent hover:opacity-90 focus-visible:ring-ts-focus has-[>svg]:px-2"
                     >
                         {running ? (
                             <Spinner className="size-3" />
@@ -190,7 +259,7 @@ export default function SqlEditorView({
                 {error ? (
                     <p
                         role="alert"
-                        className="m-2 rounded border border-red-600/30 bg-red-600/10 p-2 font-mono text-xs break-words whitespace-pre-wrap text-red-400"
+                        className="m-2 rounded border border-red-600/30 bg-red-600/10 p-2 font-mono text-xs break-words whitespace-pre-wrap text-ts-danger"
                     >
                         {error}
                     </p>
@@ -227,7 +296,7 @@ export default function SqlEditorView({
                 open={active && confirm !== null}
                 onOpenChange={(open) => !open && setConfirm(null)}
             >
-                <DialogContent className="dark border-ts-hairline bg-ts-toolbar text-ts-text">
+                <DialogContent className="border-ts-hairline bg-ts-toolbar text-ts-text">
                     <DialogHeader>
                         <DialogTitle className="text-sm">
                             Run destructive statement?

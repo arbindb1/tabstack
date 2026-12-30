@@ -20,7 +20,7 @@ export default function QuickOpen({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 aria-describedby={undefined}
-                className="dark top-[20%] translate-y-0 gap-2 border-ts-hairline bg-ts-toolbar p-3 text-ts-text sm:max-w-md"
+                className="top-[20%] translate-y-0 gap-2 border-ts-hairline bg-ts-toolbar p-3 text-ts-text sm:max-w-md"
             >
                 <DialogTitle className="text-xs font-medium">
                     Jump to table or tab

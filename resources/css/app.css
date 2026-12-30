@@ -62,8 +62,9 @@
 }
 
 /*
- * TabStack matte dark (TablePlus) tokens. Namespaced `ts-` so the starter-kit
- * theme above and below is untouched. Use as bg-ts-*, text-ts-*, border-ts-*.
+ * TabStack tokens. Namespaced `ts-`; use as bg-ts-*, text-ts-*, border-ts-*.
+ * These are the Graphite theme, shown until lib/theme.ts applies the chosen one.
+ * Light values are below, under :root:not(.dark).
  */
 @theme static {
     /* Surfaces */
@@ -81,8 +82,10 @@
 
     /* Accents */
     --color-ts-row-selected: #0c5377;
+    --color-ts-on-selected: #ffffff;
     --color-ts-focus: #2b8ec2;
     --color-ts-pill-active: #1f6fa8;
+    --color-ts-on-accent: #ffffff;
     --color-ts-tab-active: #464646;
 
     /* Driver badges */
@@ -94,12 +97,14 @@
     --color-ts-text: #e5e5e5;
     --color-ts-text-muted: #999999;
     --color-ts-text-null: #979797; /* NULL / EMPTY cells */
+    --color-ts-data: #e5e5e5;
+    --color-ts-code: #e5e5e5;
+    --color-ts-danger: #f87171;
+    --color-ts-success: #4ade80;
 }
 
-/* Compact thin dark scrollbar */
+/* Compact thin scrollbar */
 @utility ts-scroll {
-    color-scheme: dark;
-
     &::-webkit-scrollbar {
         width: 8px;
         height: 8px;
@@ -129,74 +134,71 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
+    color-scheme: dark;
+
+    --ts-code-size: 12px;
+    --ts-code-line: 20px;
+    --ts-row-height: 24px;
+    --ts-stripe: color-mix(in srgb, var(--color-ts-text) 3%, transparent);
+
+    /* The shared (shadcn) components follow the same theme. */
+    --background: var(--color-ts-app);
+    --foreground: var(--color-ts-text);
+    --card: var(--color-ts-card);
+    --card-foreground: var(--color-ts-text);
+    --popover: var(--color-ts-toolbar);
+    --popover-foreground: var(--color-ts-text);
+    --primary: var(--color-ts-pill-active);
+    --primary-foreground: var(--color-ts-on-accent);
+    --secondary: var(--color-ts-grid-header);
+    --secondary-foreground: var(--color-ts-text);
+    --muted: var(--color-ts-grid-header);
+    --muted-foreground: var(--color-ts-text-muted);
+    --accent: var(--color-ts-tab-active);
+    --accent-foreground: var(--color-ts-text);
+    --destructive: #dc2626;
+    --destructive-foreground: var(--color-ts-danger);
+    --border: var(--color-ts-hairline);
+    --input: var(--color-ts-control);
+    --ring: var(--color-ts-focus);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    --sidebar: var(--color-ts-sidebar);
+    --sidebar-foreground: var(--color-ts-text);
+    --sidebar-primary: var(--color-ts-pill-active);
+    --sidebar-primary-foreground: var(--color-ts-on-accent);
+    --sidebar-accent: var(--color-ts-tab-active);
+    --sidebar-accent-foreground: var(--color-ts-text);
+    --sidebar-border: var(--color-ts-hairline);
+    --sidebar-ring: var(--color-ts-focus);
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+:root:not(.dark) {
+    color-scheme: light;
+
+    --color-ts-app: #ffffff;
+    --color-ts-workspace: #f4f4f5;
+    --color-ts-sidebar: #ececee;
+    --color-ts-toolbar: #e9e9eb;
+    --color-ts-card: #ffffff;
+    --color-ts-grid-header: #e4e4e7;
+    --color-ts-hairline: #d4d4d8;
+    --color-ts-gridline: #dcdce0;
+    --color-ts-control: #b9b9bd;
+    --color-ts-row-selected: #1d6fb8;
+    --color-ts-focus: #1f6fa8;
+    --color-ts-tab-active: #ffffff;
+    --color-ts-text: #1f1f23;
+    --color-ts-text-muted: #5c5c66;
+    --color-ts-text-null: #5c5c66;
+    --color-ts-data: #1f1f23;
+    --color-ts-code: #1f1f23;
+    --color-ts-danger: #b91c1c;
+    --color-ts-success: #15803d;
 }
 
 @layer base {

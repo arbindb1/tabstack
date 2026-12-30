@@ -17,14 +17,16 @@ MySQL/PostgreSQL/SQLite databases without installing a native client.
 - **Inline cell editing**: edit a cell in the table data view and commit the
   update directly to the row (via primary key).
 - **Query execution timer**: show elapsed time for each SQL run.
+- **Export and import** (added 2026-12-30): SQL dump and CSV export; CSV and
+  SQL file import.
+- **Appearance** (added 2026-12-30): dark and light modes, themes, custom
+  colours and text settings, saved in the browser.
 
 ## Out of Scope (for now)
 
 - User roles / teams / multi-user permissions
 - SSH tunneling
 - ER diagrams
-- CSV/SQL export
-- Dark/light theme switcher
 
 ## Phases
 

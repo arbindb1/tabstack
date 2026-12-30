@@ -1,4 +1,11 @@
 import { useSyncExternalStore } from 'react';
+import {
+    applyVariables,
+    DEFAULT_THEME,
+    loadTheme,
+    saveTheme,
+} from '@/lib/theme';
+import type { ThemeSettings } from '@/lib/theme';
 
 export type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
@@ -7,10 +14,15 @@ export type UseAppearanceReturn = {
     readonly appearance: Appearance;
     readonly resolvedAppearance: ResolvedAppearance;
     readonly updateAppearance: (mode: Appearance) => void;
+    readonly theme: ThemeSettings;
+    readonly updateTheme: (theme: ThemeSettings) => void;
 };
 
+const DEFAULT_APPEARANCE: Appearance = 'dark';
+
 const listeners = new Set<() => void>();
-let currentAppearance: Appearance = 'system';
+let currentAppearance: Appearance = DEFAULT_APPEARANCE;
+let currentTheme: ThemeSettings = DEFAULT_THEME;
 
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
@@ -31,25 +43,28 @@ const setCookie = (name: string, value: string, days = 365): void => {
 
 const getStoredAppearance = (): Appearance => {
     if (typeof window === 'undefined') {
-        return 'system';
+        return DEFAULT_APPEARANCE;
     }
 
-    return (localStorage.getItem('appearance') as Appearance) || 'system';
+    return (
+        (localStorage.getItem('appearance') as Appearance) || DEFAULT_APPEARANCE
+    );
 };
 
 const isDarkMode = (appearance: Appearance): boolean => {
     return appearance === 'dark' || (appearance === 'system' && prefersDark());
 };
 
-const applyTheme = (appearance: Appearance): void => {
+const applyTheme = (): void => {
     if (typeof document === 'undefined') {
         return;
     }
 
-    const isDark = isDarkMode(appearance);
+    const isDark = isDarkMode(currentAppearance);
 
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    applyVariables(currentTheme, isDark ? 'dark' : 'light');
 };
 
 const subscribe = (callback: () => void) => {
@@ -68,7 +83,10 @@ const mediaQuery = (): MediaQueryList | null => {
     return window.matchMedia('(prefers-color-scheme: dark)');
 };
 
-const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
+const handleSystemThemeChange = (): void => {
+    applyTheme();
+    notify();
+};
 
 export function initializeTheme(): void {
     if (typeof window === 'undefined') {
@@ -76,22 +94,40 @@ export function initializeTheme(): void {
     }
 
     if (!localStorage.getItem('appearance')) {
-        localStorage.setItem('appearance', 'system');
-        setCookie('appearance', 'system');
+        localStorage.setItem('appearance', DEFAULT_APPEARANCE);
+        setCookie('appearance', DEFAULT_APPEARANCE);
     }
 
     currentAppearance = getStoredAppearance();
-    applyTheme(currentAppearance);
+    currentTheme = loadTheme();
+    // Rewrites the variables the next page load starts from.
+    saveTheme(currentTheme);
+    applyTheme();
 
     // Set up system theme change listener
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+
+    // Keep other open tabs of the app in step.
+    window.addEventListener('storage', (event) => {
+        if (event.key === 'appearance' || event.key === 'tabstack-theme') {
+            currentAppearance = getStoredAppearance();
+            currentTheme = loadTheme();
+            applyTheme();
+            notify();
+        }
+    });
 }
 
 export function useAppearance(): UseAppearanceReturn {
     const appearance: Appearance = useSyncExternalStore(
         subscribe,
         () => currentAppearance,
-        () => 'system',
+        () => DEFAULT_APPEARANCE,
+    );
+    const theme = useSyncExternalStore(
+        subscribe,
+        () => currentTheme,
+        () => DEFAULT_THEME,
     );
 
     const resolvedAppearance: ResolvedAppearance = isDarkMode(appearance)
@@ -107,9 +143,22 @@ export function useAppearance(): UseAppearanceReturn {
         // Store in cookie for SSR...
         setCookie('appearance', mode);
 
-        applyTheme(mode);
+        applyTheme();
         notify();
     };
 
-    return { appearance, resolvedAppearance, updateAppearance } as const;
+    const updateTheme = (next: ThemeSettings): void => {
+        currentTheme = next;
+        saveTheme(next);
+        applyTheme();
+        notify();
+    };
+
+    return {
+        appearance,
+        resolvedAppearance,
+        updateAppearance,
+        theme,
+        updateTheme,
+    } as const;
 }

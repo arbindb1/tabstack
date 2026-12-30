@@ -156,7 +156,9 @@ export function useTabs(connectionId: number) {
     }
 
     async function createTab(
-        attributes: Pick<Tab, 'type' | 'label' | 'table_name'>,
+        attributes: Pick<Tab, 'type' | 'label' | 'table_name'> & {
+            sql_body?: string;
+        },
     ) {
         const data = await enqueue(
             () =>
@@ -182,6 +184,16 @@ export function useTabs(connectionId: number) {
             type: 'sql',
             label: `Query ${Math.max(0, ...numbers) + 1}`,
             table_name: null,
+        });
+    }
+
+    /** Open a new SQL tab already holding a saved query. */
+    function openSqlTabWith(label: string, sql: string) {
+        void createTab({
+            type: 'sql',
+            label,
+            table_name: null,
+            sql_body: sql,
         });
     }
 
@@ -258,6 +270,7 @@ export function useTabs(connectionId: number) {
         error,
         selectTab,
         openSqlTab,
+        openSqlTabWith,
         openTable,
         closeTab,
         updateSql,

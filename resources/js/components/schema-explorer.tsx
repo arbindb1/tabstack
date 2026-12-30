@@ -34,12 +34,16 @@ export default function SchemaExplorer({
     activeTable,
     onSelectTable,
     onTablesLoaded,
+    onExportTable,
+    onImportTable,
 }: {
     schemaUrl: string;
     reloadKey?: number;
     activeTable?: string | null;
     onSelectTable?: (table: string) => void;
-    onTablesLoaded?: (names: string[]) => void;
+    onTablesLoaded?: (tables: Table[]) => void;
+    onExportTable?: (table: string) => void;
+    onImportTable?: (table: string) => void;
 }) {
     const [tables, setTables] = useState<Table[] | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -47,8 +51,8 @@ export default function SchemaExplorer({
     const [menu, setMenu] = useState<ContextMenu | null>(null);
     const menuOrigin = useRef<HTMLElement | null>(null);
 
-    const reportTables = useEffectEvent((names: string[]) =>
-        onTablesLoaded?.(names),
+    const reportTables = useEffectEvent((loaded: Table[]) =>
+        onTablesLoaded?.(loaded),
     );
 
     useEffect(() => {
@@ -68,7 +72,7 @@ export default function SchemaExplorer({
             .then((body: { tables: Table[] }) => {
                 if (!cancelled) {
                     setTables(body.tables);
-                    reportTables(body.tables.map((table) => table.name));
+                    reportTables(body.tables);
                 }
             })
             .catch(() => {
@@ -135,7 +139,7 @@ export default function SchemaExplorer({
                         role="status"
                         className={cn(
                             'px-2 py-1 text-xs',
-                            error ? 'text-red-400' : 'text-ts-text-muted',
+                            error ? 'text-ts-danger' : 'text-ts-text-muted',
                         )}
                     >
                         {status}
@@ -176,13 +180,23 @@ export default function SchemaExplorer({
                         event.preventDefault();
                         menuOrigin.current?.focus();
                     }}
-                    className="dark w-44 border-ts-hairline bg-ts-toolbar text-ts-text"
+                    className="w-44 border-ts-hairline bg-ts-toolbar text-ts-text"
                 >
                     <DropdownMenuItem
                         disabled={!onSelectTable}
                         onSelect={() => menu && onSelectTable?.(menu.table)}
                     >
                         Open in new tab
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        onSelect={() => menu && onExportTable?.(menu.table)}
+                    >
+                        Export…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        onSelect={() => menu && onImportTable?.(menu.table)}
+                    >
+                        Import CSV…
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         onSelect={() => menu && copyName(menu.table)}
@@ -215,7 +229,7 @@ function TableNode({
                 className={cn(
                     'flex h-6 items-center rounded font-mono text-xs',
                     active
-                        ? 'bg-ts-row-selected text-white'
+                        ? 'bg-ts-row-selected text-ts-on-selected'
                         : 'hover:bg-ts-grid-header',
                 )}
             >
@@ -224,7 +238,7 @@ function TableNode({
                     className={cn(
                         'shrink-0 rounded p-0.5 outline-none focus-visible:ring-1',
                         active
-                            ? 'focus-visible:ring-white'
+                            ? 'focus-visible:ring-ts-on-selected'
                             : 'focus-visible:ring-ts-focus',
                     )}
                 >
@@ -244,7 +258,7 @@ function TableNode({
                     className={cn(
                         'flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pr-2 pl-0.5 text-left outline-none focus-visible:ring-1',
                         active
-                            ? 'focus-visible:ring-white'
+                            ? 'focus-visible:ring-ts-on-selected'
                             : 'focus-visible:ring-ts-focus',
                     )}
                 >

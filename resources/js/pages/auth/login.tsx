@@ -25,7 +25,7 @@ export default function Login({ status, canResetPassword }: Props) {
             {status && (
                 <div
                     role="status"
-                    className="mb-4 text-center text-sm font-medium text-green-400"
+                    className="mb-4 text-center text-sm font-medium text-ts-success"
                 >
                     {status}
                 </div>
