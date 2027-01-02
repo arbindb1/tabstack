@@ -18,7 +18,7 @@ class UpdateTableCellRequest extends FormRequest
 
         abort_unless($connection instanceof DatabaseConnection, 404);
 
-        $this->authorizeOwnership($this, $connection);
+        $this->authorizeWrite($this, $connection);
 
         return true;
     }

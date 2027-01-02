@@ -4,6 +4,7 @@ namespace App\Services\Transfer;
 
 use App\Models\DatabaseConnection;
 use App\Services\DynamicConnectionService;
+use App\Support\SqlIdentifier;
 use Illuminate\Database\Connection;
 use InvalidArgumentException;
 use PDOException;
@@ -55,8 +56,6 @@ class TransferConnection
     /** Quote an identifier for the given driver. */
     public static function quoteName(string $driver, string $name): string
     {
-        return $driver === 'mysql'
-            ? '`'.str_replace('`', '``', $name).'`'
-            : '"'.str_replace('"', '""', $name).'"';
+        return SqlIdentifier::quote($driver, $name);
     }
 }

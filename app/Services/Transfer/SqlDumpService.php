@@ -70,6 +70,34 @@ class SqlDumpService
     }
 
     /**
+     * The statements that recreate one table: CREATE TABLE, then its indexes,
+     * triggers and foreign keys.
+     */
+    public function createStatement(DatabaseConnection $connection, string $table): string
+    {
+        $database = $this->transfer->open($connection);
+
+        try {
+            if (! in_array($table, $this->transfer->tables($database), true)) {
+                throw new InvalidArgumentException('Unknown table.');
+            }
+
+            $definition = match ($connection->driver) {
+                'mysql' => $this->mysqlDefinition($database, $table, false),
+                'sqlite' => $this->sqliteDefinition($database, $table, false),
+                default => $this->pgsqlDefinition($database, $table, false),
+            };
+
+            return implode("\n\n", array_map(
+                fn (string $statement) => $statement.';',
+                [...$definition['before'], ...$definition['after']],
+            ));
+        } catch (PDOException $e) {
+            throw $this->transfer->failure($e, $connection);
+        }
+    }
+
+    /**
      * @param  list<string>  $tables
      * @param  array{content: 'both'|'structure'|'data', drop_if_exists: bool, if_not_exists: bool, insert_mode: 'insert'|'ignore', batch_size: int, transaction: bool, disable_foreign_keys: bool, gzip: bool}  $options
      * @param  Closure(string): void  $write

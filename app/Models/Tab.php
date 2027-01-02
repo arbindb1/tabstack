@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $label
  * @property string|null $table_name
  * @property string|null $sql_body
+ * @property string|null $schema_name
+ * @property array<string, mixed>|null $state
  * @property int $position
  * @property bool $is_active
  */
@@ -22,11 +24,15 @@ class Tab extends Model
     /** @use HasFactory<TabFactory> */
     use HasFactory;
 
+    public const TYPES = ['table', 'sql', 'diagram'];
+
     protected $fillable = [
         'type',
         'label',
         'table_name',
         'sql_body',
+        'schema_name',
+        'state',
         'position',
         'is_active',
     ];
@@ -34,6 +40,7 @@ class Tab extends Model
     protected function casts(): array
     {
         return [
+            'state' => 'array',
             'position' => 'integer',
             'is_active' => 'boolean',
         ];
